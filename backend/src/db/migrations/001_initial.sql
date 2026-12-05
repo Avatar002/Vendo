@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'user' CHECK(role IN('admin','staff','user')),created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS listings(id INTEGER PRIMARY KEY,seller_id INTEGER NOT NULL REFERENCES users(id),category_id INTEGER NOT NULL REFERENCES categories(id),title TEXT NOT NULL,description TEXT NOT NULL,condition TEXT NOT NULL,governorate TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN('sell','swap')),price REAL NOT NULL,currency TEXT NOT NULL CHECK(currency IN('EGP','USD')),price_egp REAL NOT NULL,featured INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN('active','sold','hidden')),created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS listing_images(id INTEGER PRIMARY KEY,listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,url TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY,listing_id INTEGER NOT NULL REFERENCES listings(id),buyer_id INTEGER NOT NULL REFERENCES users(id),type TEXT NOT NULL CHECK(type IN('cash','swap')),amount REAL,swap_listing_id INTEGER REFERENCES listings(id),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','accepted','rejected','cancelled')),created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,offer_id INTEGER NOT NULL REFERENCES offers(id),sender_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY,offer_id INTEGER NOT NULL REFERENCES offers(id),reviewer_id INTEGER NOT NULL REFERENCES users(id),reviewee_id INTEGER NOT NULL REFERENCES users(id),rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),body TEXT,UNIQUE(offer_id,reviewer_id));
+CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER NOT NULL REFERENCES users(id),listing_id INTEGER NOT NULL REFERENCES listings(id),PRIMARY KEY(user_id,listing_id));
+CREATE INDEX IF NOT EXISTS idx_listings_filter ON listings(status,category_id,mode,price_egp);
+CREATE INDEX IF NOT EXISTS idx_offers_listing ON offers(listing_id,status);
+CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),type TEXT NOT NULL CHECK(type IN('offer','message')),body TEXT NOT NULL,offer_id INTEGER REFERENCES offers(id),read INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id,read);
+CREATE INDEX IF NOT EXISTS idx_messages_offer ON messages(offer_id,id);
+CREATE INDEX IF NOT EXISTS idx_images_listing ON listing_images(listing_id);

@@ -1,0 +1,10 @@
+import {Router} from 'express';
+import {authenticate,requireRole} from '../middleware/auth.js';
+import {stats,listUsers,changeRole,listAudit} from '../services/admin.js';
+const r=Router();
+r.use(authenticate,requireRole('admin'));
+r.get('/stats',(req,res)=>res.json(stats()));
+r.get('/users',(req,res)=>res.json(listUsers(req.query)));
+r.patch('/users/:id/role',(req,res)=>res.json(changeRole(req.user,Number(req.params.id),req.body.role)));
+r.get('/audit-logs',(req,res)=>res.json(listAudit(req.query)));
+export default r;

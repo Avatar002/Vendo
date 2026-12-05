@@ -1,0 +1,6 @@
+.chat{max-width:720px;margin:0 auto}
+.log{list-style:none;margin:0 0 1rem;padding:1rem;border:3px solid var(--rule);background:#fff;height:50vh;overflow-y:auto}
+.log li{margin-bottom:1rem;max-width:85%}
+.log li p{margin:.2rem 0}
+.log li.mine{margin-left:auto;text-align:right}
+.log time{font-size:.8rem;color:var(--mute)}

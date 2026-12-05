@@ -1,0 +1,10 @@
+import {Router} from 'express';
+import {authenticate} from '../middleware/auth.js';
+import {listForUser,listMessages} from '../services/offers.js';
+import {createReview} from '../services/reviews.js';
+const r=Router();
+r.use(authenticate);
+r.get('/',(req,res)=>res.json(listForUser(req.user.id)));
+r.get('/:id/messages',(req,res)=>res.json(listMessages(Number(req.params.id),req.user.id)));
+r.post('/:id/reviews',(req,res)=>res.status(201).json(createReview(Number(req.params.id),req.user.id,req.body)));
+export default r;

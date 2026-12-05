@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/*.db
+backend/uploads
+backend/tests
+frontend/tests
+.github

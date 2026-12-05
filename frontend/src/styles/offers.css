@@ -1,0 +1,8 @@
+.offer-list{list-style:none;margin:0 0 2rem;padding:0;border-top:2px solid var(--rule)}
+.offer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 0;border-bottom:2px solid var(--rule)}
+.offer h3{margin:0}
+.actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.badge{display:inline-block;border:2px solid var(--ink);padding:0 .5rem;font:700 .8rem Arial,sans-serif;text-transform:uppercase}
+.badge.accepted{border-color:var(--ok);color:var(--ok)}
+.badge.rejected,.badge.cancelled{border-color:var(--accent);color:var(--accent)}
+@media(max-width:480px){.offer{flex-direction:column}}
