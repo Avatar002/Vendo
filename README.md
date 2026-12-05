@@ -1,4 +1,5 @@
 # Vendo
+Full Stack Multi-Vendor Marketplace
 
 Vendo is a peer-to-peer marketplace for cash sales and equal-value swaps in EGP and USD, in the spirit of Dubizzle and OLX. Sellers post listings with photos, buyers search, save, negotiate live and make cash offers or swap proposals, and both sides rate each other after a deal. Moderators handle reports and administrators monitor the marketplace.
 
