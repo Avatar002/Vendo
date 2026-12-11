@@ -5,7 +5,7 @@ expect(apiEndpoint('/listings')).toBe('/api/v1/listings');
 });
 
 test('local product and uploaded images keep their proxied paths',()=>{
-expect(assetUrl('/assets/products/camera-kit.jpg')).toBe('/assets/products/camera-kit.jpg');
+expect(assetUrl('/assets/products/camera-kit.jpg')).toBe(`${import.meta.env.BASE_URL}assets/products/camera-kit.jpg`);
 expect(assetUrl('/uploads/photo.jpg')).toBe('/uploads/photo.jpg');
 });
 
