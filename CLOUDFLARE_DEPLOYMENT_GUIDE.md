@@ -13,7 +13,7 @@ This guide covers the Cloudflare deployment prepared in this repository. It does
 
 ### Cost decision before deploying
 
-The Worker config sets `limits.cpu_ms` to **10 ms**, matching the Workers Free limit. New Worker accounts use salted PBKDF2-HMAC-SHA256 with 600,000 iterations through Web Crypto. Registration, login, and an authenticated request passed locally under Workerd's 10 ms CPU budget; this is not a substitute for checking CPU errors and metrics after your own Cloudflare Free deployment. Do not lower the password-hash work factor to work around a production CPU error.
+Workers Free enforces a **10 ms CPU limit** by default. Do not set `limits.cpu_ms` in this Worker config: Cloudflare rejects explicit CPU limit settings on the Free plan. New Worker accounts use salted PBKDF2-HMAC-SHA256 with 600,000 iterations through Web Crypto. Registration, login, and an authenticated request passed locally under Workerd's 10 ms CPU budget; this is not a substitute for checking CPU errors and metrics after your own Cloudflare Free deployment. Do not lower the password-hash work factor to work around a production CPU error.
 
 This guide follows the selected **fresh-account** launch: do not import existing bcrypt user rows or account-linked rows from the local SQLite database. The original database and uploads remain untouched. Existing bcrypt accounts cannot sign in to this Worker; safely retaining them requires a separate password-reset or identity-provider migration.
 
@@ -229,7 +229,7 @@ Do not use Hyperdrive for the existing local SQLite database. Hyperdrive connect
 
 ## Production verification checklist
 
-**Already verified locally:** nine migrations match the Express migrations and apply to a fresh local D1 database; Wrangler bundles the Worker; Worker tests pass; and Workerd local registration/login succeeded with `cpu_ms: 10`. Existing-data migration and Cloudflare production behavior remain unverified.
+**Already verified locally:** nine migrations match the Express migrations and apply to a fresh local D1 database; Wrangler bundles the Worker; Worker tests pass; and Workerd local registration/login succeeded under a 10 ms CPU budget. Existing-data migration and Cloudflare production behavior remain unverified.
 
 Before calling the live site ready, test these against the actual Cloudflare services:
 
@@ -250,7 +250,8 @@ Before calling the live site ready, test these against the actual Cloudflare ser
 | --- | --- |
 | `npm run deploy` lists placeholders | Replace D1 ID, R2 bucket name, and HTTPS Pages `CORS_ORIGIN` in `backend/worker/wrangler.jsonc`; do not remove the validation script. |
 | Wrangler says a binding is missing | Check the binding names `DB`, `BUCKET`, `REALTIME`, `API_LIMITER`, and `AUTH_LIMITER` and that the D1/R2 resource names match the dashboard. |
-| Login/register returns 500 or Worker error 1102 | Confirm `JWT_SECRET` is set as a production secret, the new Worker version is deployed, and `limits.cpu_ms` is `10`. Check Worker CPU metrics. Do not lower PBKDF2 iterations as a workaround; stop and review the Free-plan compatibility before opening the site. |
+| Deploy fails with error 100328 about CPU limits | Remove `limits.cpu_ms` from `wrangler.jsonc`; Workers Free enforces 10 ms by default and rejects explicit CPU limit settings. |
+| Login/register returns 500 or Worker error 1102 | Confirm `JWT_SECRET` is set as a production secret and the new Worker version is deployed. Check Worker CPU metrics. Do not lower PBKDF2 iterations as a workaround; review the Free-plan compatibility before opening the site. |
 | Browser reports CORS | Set `CORS_ORIGIN` to the exact Pages HTTPS origin (no path/trailing slash), redeploy the Worker, and set Pages `VITE_API_URL` to the Worker HTTPS origin. |
 | Pages build rejects its API URL | Set production `VITE_API_URL` to an HTTPS origin only. It must not include `/api/v1`, a path, query, credentials, or fragment. |
 | Images do not load | Check the `BUCKET` binding and object URL at `<Worker-origin>/uploads/<key>`; local uploads are not transferred automatically. |

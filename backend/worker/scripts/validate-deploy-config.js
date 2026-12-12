@@ -7,8 +7,8 @@ const configPath = resolve(directory, '../wrangler.jsonc');
 const config = JSON.parse(await readFile(configPath, 'utf8'));
 const problems = [];
 
-if (config.limits?.cpu_ms !== 10) {
-  problems.push('For Cloudflare Workers Free, set limits.cpu_ms to 10 and verify each request stays below the CPU limit.');
+if (config.limits?.cpu_ms !== undefined) {
+  problems.push('Remove limits.cpu_ms: Workers Free enforces its 10 ms CPU limit by default and rejects explicit CPU limit settings.');
 }
 if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(config.d1_databases?.[0]?.database_id || '')
   || config.d1_databases[0].database_id === '00000000-0000-0000-0000-000000000000') {

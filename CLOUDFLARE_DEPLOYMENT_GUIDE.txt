@@ -203,8 +203,9 @@ STEP 5 - SET THE FRONTEND ORIGIN IN THE WORKER CONFIG
 
    Use only scheme and hostname. Do not add a path, trailing slash, or
    /api/v1. If your Pages project has a different hostname, use that instead.
-3. Confirm limits.cpu_ms is still 10. Do not change it to a paid CPU value or
-   lower the PBKDF2 work factor.
+3. Do not add limits.cpu_ms to wrangler.jsonc. Workers Free enforces the
+   10 ms CPU limit by default and Cloudflare rejects an explicit setting.
+   Do not lower the PBKDF2 work factor.
 4. Save the file.
 
 The D1 ID, R2 bucket name, and CORS origin are configuration, not passwords.
@@ -283,8 +284,8 @@ the Worker.
 
 7. Select "Save and Deploy" or "Deploy".
 8. The deployment guard checks the D1 ID, R2 name, HTTPS CORS origin, and
-   10 ms CPU setting. If it reports a placeholder, fix wrangler.jsonc; do not
-   remove the guard.
+   rejects an explicit CPU limit setting on Free. If it reports a
+   placeholder, fix wrangler.jsonc; do not remove the guard.
 9. Cloudflare may ask to enable the workers.dev address. Keep the free
    workers.dev address for this guide. Do not buy a domain.
 10. Copy the HTTPS Worker address Cloudflare displays. It should look like:

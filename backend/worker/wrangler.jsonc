@@ -4,9 +4,6 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-11",
   "workers_dev": true,
-  "limits": {
-    "cpu_ms": 10
-  },
   "vars": {
     "CORS_ORIGIN": "https://vendo.pages.dev",
     "USD_TO_EGP": "50",
