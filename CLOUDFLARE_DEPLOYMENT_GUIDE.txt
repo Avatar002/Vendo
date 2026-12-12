@@ -74,7 +74,8 @@ The prepared changes were pushed to the main branch in commit 152f37c. You do
 not need to repeat the staging, commit, or push commands in this guide.
 
 1. Open https://github.com/Avatar002/Vendo.
-2. Select the main branch and confirm commit 152f37c appears at the top.
+2. Select the main branch and confirm commit 152f37c appears in the recent
+   commit history.
 3. Open the Actions tab and confirm the repository checks pass.
 
 Do not use the old GitHub Pages deployment workflow. The frontend is deployed
