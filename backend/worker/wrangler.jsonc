@@ -8,7 +8,7 @@
     "cpu_ms": 10
   },
   "vars": {
-    "CORS_ORIGIN": "https://replace-with-pages-project.pages.dev",
+    "CORS_ORIGIN": "https://vendo.pages.dev",
     "USD_TO_EGP": "50",
     "MAX_IMAGE_BYTES": "2097152",
     "MAX_IMAGES": "5",
@@ -18,14 +18,14 @@
     {
       "binding": "DB",
       "database_name": "vendo-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e5734bb3-c262-41a4-9fbe-48d701bb88ce",
       "migrations_dir": "migrations"
     }
   ],
   "r2_buckets": [
     {
       "binding": "BUCKET",
-      "bucket_name": "vendo-r2-bucket-placeholder"
+      "bucket_name": "vendo-images"
     }
   ],
   "durable_objects": {
