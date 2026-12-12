@@ -3,3 +3,5 @@ dist
 *.db
 uploads
 .env
+.dev.vars
+.wrangler

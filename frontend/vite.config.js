@@ -14,6 +14,7 @@ name:'github-pages-spa-fallback',
 apply:'build',
 configResolved(config){basePath=config.base},
 generateBundle(){
+if(process.env.CF_PAGES==='1')return;
 const redirect=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Vendo</title></head><body><script>sessionStorage.setItem('vendo-pages-redirect',location.pathname+location.search+location.hash);location.replace(${JSON.stringify(basePath)});</script></body></html>`;
 this.emitFile({type:'asset',fileName:'404.html',source:redirect});
 }

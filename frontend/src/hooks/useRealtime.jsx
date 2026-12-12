@@ -3,7 +3,7 @@ import {api,websocketEndpoint} from '../api.js';
 import {useAuth} from './useAuth.jsx';
 const Ctx=createContext(null);
 export function RealtimeProvider({children}){
-const {token}=useAuth();
+const {token,logout}=useAuth();
 const [notifications,setNotifications]=useState([]);
 const [connected,setConnected]=useState(false);
 const [announcement,setAnnouncement]=useState('');
@@ -18,7 +18,17 @@ socket.current=ws;
 ws.onopen=()=>{attempt=0;setConnected(true);api('/notifications',{token}).then(setNotifications)};
 ws.onclose=e=>{
 setConnected(false);
-if(!closed&&e.code!==4401)timer=setTimeout(open,Math.min(1000*2**attempt++,15000));
+if(closed)return;
+if(e.code===4401){logout();return}
+const reconnect=()=>{if(!closed)timer=setTimeout(open,Math.min(1000*2**attempt++,15000))};
+if(e.code===1006){
+api('/users/me',{token}).then(reconnect).catch(error=>{
+if(error.status===401)logout();
+else reconnect();
+});
+return;
+}
+reconnect();
 };
 ws.onmessage=e=>{
 const msg=JSON.parse(e.data);

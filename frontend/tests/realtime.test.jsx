@@ -1,7 +1,7 @@
 import {screen,act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {vi} from 'vitest';
-import {renderApp} from './helpers.jsx';
+import {failure,renderApp} from './helpers.jsx';
 import {FakeSocket} from './fakeSocket.js';
 const history=[{id:1,offer_id:5,sender_id:1,sender_name:'Admin',body:'Is it available?',created_at:'2026-12-04 10:00:00'}];
 const incoming=(id,offerId,body)=>({event:'message',data:{id,offer_id:offerId,sender_id:1,sender_name:'Admin',body,created_at:'2026-12-04 10:05:00'}});
@@ -38,9 +38,10 @@ expect(await screen.findByRole('link',{name:'Notifications (1 unread)'})).toBeIn
 });
 test('a dropped socket reconnects after a short delay',async()=>{
 vi.useFakeTimers();
-renderApp('/',{as:'user'});
+renderApp('/',{as:'user',routes:{'GET /users/me':{id:3,name:'user'}}});
 await act(async()=>{});
 act(()=>FakeSocket.instances[0].drop(1006));
+await act(async()=>{await Promise.resolve();await Promise.resolve()});
 act(()=>{vi.advanceTimersByTime(1000)});
 expect(FakeSocket.instances).toHaveLength(2);
 });
@@ -49,6 +50,16 @@ vi.useFakeTimers();
 renderApp('/',{as:'user'});
 await act(async()=>{});
 act(()=>FakeSocket.instances[0].drop(4401));
+act(()=>{vi.advanceTimersByTime(20000)});
+expect(FakeSocket.instances).toHaveLength(1);
+});
+test('an unauthorized WebSocket handshake clears the expired session',async()=>{
+vi.useFakeTimers();
+renderApp('/',{as:'user',routes:{'GET /users/me':failure(401,'Authentication required')}});
+await act(async()=>{});
+act(()=>FakeSocket.instances[0].drop(1006));
+await act(async()=>{await Promise.resolve();await Promise.resolve()});
+expect(localStorage.getItem('vendo')).toBeNull();
 act(()=>{vi.advanceTimersByTime(20000)});
 expect(FakeSocket.instances).toHaveLength(1);
 });

@@ -39,7 +39,7 @@ Migrations in `backend/src/db/migrations` run automatically at startup and are r
 
 | Table | Purpose |
 | --- | --- |
-| `users` | Accounts, roles (`admin`, `staff`, `user`), salted bcrypt password hash, profile: `phone`, `governorate`, `city_area`, `bio`, `show_phone` (default `0`) |
+| `users` | Accounts, roles (`admin`, `staff`, `user`), salted bcrypt password hash in Express (new Cloudflare Worker accounts use PBKDF2), profile: `phone`, `governorate`, `city_area`, `bio`, `show_phone` (default `0`) |
 | `categories` | Listing categories |
 | `listings` | Listings with mode (`sell` or `swap`), price, currency, `price_egp`, featured flag, status (`active`, `sold`, `hidden`, `removed`) |
 | `listing_images` | Images per listing |
@@ -121,10 +121,21 @@ The API listens on port 5000 and the app on http://localhost:5173, which proxies
 
     cd backend && npm test
     cd frontend && npm test
+    cd backend/worker && npm test
 
 The backend suite runs against an in-memory database and covers authentication, profiles and phone privacy, listings, offers and swaps, chat and notifications over WebSockets, uploads, reviews, moderation, admin analytics and audit logs, and deployment behavior. The frontend suite uses Vitest and Testing Library with a mocked API and WebSocket, and covers sign-up and sign-in validation, role-based landing pages, browsing and filters, favorites, offers and swaps, reviews, profile editing, chat and reconnection, moderation and the admin dashboard.
 
 ## Deployment
+
+### Cloudflare deployment status
+
+The React/Vite frontend is prepared for Cloudflare Pages. A separate Worker implementation is in `backend/worker`: it ports the existing API to async D1 statements, stores uploads in R2, and coordinates authenticated WebSockets with a per-user Durable Object. The nine schema migrations are copied unchanged and tested against local D1. The original Express backend remains intact.
+
+No Cloudflare resources, deployment, production secrets, or existing database/upload migration have been created. Wrangler's config intentionally has D1/R2/CORS placeholders and the deploy script rejects them. Local Worker tests and a Wrangler dry run do not prove a live Cloudflare deployment.
+
+The Worker uses PBKDF2-HMAC-SHA256 via Web Crypto for new accounts and is configured for the Workers Free 10 ms CPU limit; registration and login passed a local Workerd CPU-budget test. A live Cloudflare Free deployment still needs to be monitored for CPU-limit errors. This setup starts with a fresh D1 account set: do not import local bcrypt user rows or rows linked to those users. The original Express backend and its local data remain intact.
+
+Follow [CLOUDFLARE_DEPLOYMENT_GUIDE.txt](./CLOUDFLARE_DEPLOYMENT_GUIDE.txt) for the beginner-friendly plain-text deployment checklist, or [CLOUDFLARE_DEPLOYMENT_GUIDE.md](./CLOUDFLARE_DEPLOYMENT_GUIDE.md) for the full technical guide. Cloudflare Pages Git integration deploys the frontend from `main`; Cloudflare Workers Builds separately deploys the API from `main`. The old GitHub Pages workflow remains manual-only.
 
 ### Docker
 
@@ -166,7 +177,7 @@ The blueprint generates `JWT_SECRET` and sets `SEED_DEMO_DATA=false`. Default ma
 2. Add `VITE_API_URL` with the Render HTTPS origin only, such as `https://vendo-example.onrender.com` (no `/api/v1` suffix, path, or trailing route).
 3. For an ordinary project Pages URL, leave `VITE_BASE_PATH` unset; the build derives `/<repository-name>/`. For a custom domain or a user/organization site, add `VITE_BASE_PATH` with the value `/`.
 4. Open **Settings → Pages** and set the build/deployment source to **GitHub Actions**.
-5. Push a commit to `main`, or open **Actions → Deploy frontend to GitHub Pages → Run workflow**. The build will stop with an error if `VITE_API_URL` is missing or is not an HTTPS origin.
+5. Open **Actions → Legacy GitHub Pages deployment (manual only) → Run workflow**. This optional GitHub Pages deployment is manual; pushes to `main` do not run it. The build stops with an error if `VITE_API_URL` is missing or is not an HTTPS origin.
 6. Wait for the Pages workflow to finish successfully. Open the published URL shown by the workflow and confirm the marketplace loads.
 
 `VITE_API_URL` is a public endpoint, not a secret. Do not put `JWT_SECRET`, passwords, or other credentials in frontend variables; anything prefixed with `VITE_` is included in browser-delivered code. The workflow emits a Pages `404.html` fallback so BrowserRouter links and page refreshes continue to work on GitHub Pages.
@@ -230,7 +241,7 @@ These accounts are created only when demo seeding is enabled. All demo accounts 
 
 ## Security
 
-Passwords are salted with bcrypt, sessions use signed JWTs, and every request re-reads the user's role. All SQL is parameterized. Uploads are validated by file signature, stored under random names and size-limited. Helmet, strict CORS, request body limits and rate limiting are enabled, React escapes all rendered content, and sensitive actions are written to the audit log.
+The Express backend salts passwords with bcrypt; the Cloudflare Worker uses salted PBKDF2-HMAC-SHA256 for new accounts. Both use signed JWTs and re-read the user's role on each request. All SQL is parameterized. Uploads are validated by file signature, stored under random names and size-limited. Helmet, strict CORS, request body limits and rate limiting are enabled, React escapes all rendered content, and sensitive actions are written to the audit log.
 
 ## Accessibility
 

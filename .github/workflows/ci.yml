@@ -33,8 +33,29 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:cloudflare
+        env:
+          VITE_API_URL: https://vendo-api.example.com
+          VITE_BASE_PATH: /
+          CF_PAGES: '1'
+  worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/worker/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run db:migrate:local
+      - run: npx wrangler deploy --dry-run
   image:
-    needs: [backend, frontend]
+    needs: [backend, frontend, worker]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

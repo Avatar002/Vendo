@@ -19,6 +19,10 @@ export async function api(path,{method='GET',body,form,token}={}){
 const headers={...(token&&{Authorization:`Bearer ${token}`}),...(body&&{'Content-Type':'application/json'})};
 const res=await fetch(apiEndpoint(path),{method,headers,body:form||(body&&JSON.stringify(body))});
 const data=res.status===204?null:await res.json();
-if(!res.ok)throw new Error(data.error);
+if(!res.ok){
+const error=new Error(data?.error||`Request failed (${res.status})`);
+error.status=res.status;
+throw error;
+}
 return data;
 }
