@@ -9,7 +9,7 @@ This guide covers the Cloudflare deployment prepared in this repository. It does
 - **Existing backend:** `backend/src` remains the original Express/SQLite application. It has not been replaced.
 - **Database schema:** the nine existing SQL migrations were copied byte-for-byte to `backend/worker/migrations` in Wrangler's four-digit naming format. They were applied successfully to a fresh **local-only** D1 database. This creates a schema and default categories; it does not copy your users, listings, messages, or images.
 - **Local verification:** Worker tests, Wrangler's local D1 migration, a Wrangler dry-run build, and local API flows have been exercised. Registration, login, JWT authentication, and health requests succeeded under a local Workerd 10 ms CPU budget. Other API flows were also exercised locally, including listing CRUD, R2 image upload/read, favorites, offers/swaps, reviews, reports/moderation/admin, notifications, and cross-user WebSocket chat.
-- **Deployment status:** the operator created D1 and R2 and deployed the API Worker. Its HTTPS health endpoint returned HTTP 200 with `{"status":"ok"}`. The frontend Worker still needs its Git build configuration and static assets deployment. Existing SQLite data has not been migrated.
+- **Deployment status:** D1 and R2 already exist. The API and frontend Workers are deployed. Live checks confirmed HTTP 200 for API health, API CORS for the frontend origin, the frontend root, a nested SPA route, and a built JavaScript asset. The frontend Worker still needs its GitHub Workers Builds connection for automatic future deployments. Existing SQLite data has not been migrated.
 
 ### Cost decision before deploying
 
@@ -42,29 +42,32 @@ All current API route groups are represented: auth, profiles, categories, listin
 3. Keep the account on Workers Free for this setup. The default `*.workers.dev` hostnames do not require buying a custom domain.
 4. Do not upload `.env`, `.dev.vars`, database files, or local upload folders to GitHub. Do not paste `JWT_SECRET` or other credentials into chat.
 
-## Part 1 — Connect the frontend static-assets Worker
+## Part 1 — Connect the existing frontend Worker to GitHub
 
-The Cloudflare dashboard in this account creates Git-connected Workers. This frontend is a static-assets Worker (not Pages): its Wrangler config publishes `frontend/dist` and returns the SPA entry point for client-side routes.
+The `vendo` static-assets Worker is already deployed. Do not create a second Worker with the same name. Connect the existing Worker to GitHub so pushes to `main` deploy its assets. This is a Worker, not a Pages project: its Wrangler config publishes `frontend/dist` and returns the SPA entry point for client-side routes.
 
 1. Sign in at the [Cloudflare dashboard](https://dash.cloudflare.com/).
-2. Open **Workers & Pages** → **Create application** → **From Git repository** and select `Avatar002/Vendo`.
-3. Configure the Git build:
+2. Open **Workers & Pages** → `vendo` → **Settings** → **Builds** → **Connect**.
+3. Connect GitHub if prompted, then select `Avatar002/Vendo` and configure:
 
    | Workers Builds setting | Value |
    | --- | --- |
-   | Project/Worker name | `vendo` |
    | Production branch | `main` |
-   | Root directory / advanced Path | `frontend` |
+   | Root directory | `frontend` |
    | Build command | `npm run build:cloudflare` |
    | Deploy command | `npx wrangler deploy` |
    | Preview builds | Disabled |
 
-4. Add build environment variables (not secrets): `VITE_API_URL` set to the API Worker HTTPS origin and `VITE_BASE_PATH` set to `/`. The API origin must not include `/api/v1` or a trailing path.
-5. The frontend Wrangler config is `frontend/wrangler.jsonc`; it points at `./dist` and enables SPA routing. The deployed address will be `https://vendo.<account-subdomain>.workers.dev`.
-6. Confirm that address is available and matches `CORS_ORIGIN` in the API Worker config before publishing. The previously assumed `vendo.pages.dev` address is not the frontend URL.
-7. Leave preview builds disabled until you configure isolated preview origins and data resources.
+4. Add these build environment variables (not secrets):
 
-After Git integration is set up, pushes to `main` run the frontend build and deploy commands. For a custom domain, use the Worker’s **Settings** → **Domains & Routes** page and wait for HTTPS to become active before using the origin.
+   | Variable | Value |
+   | --- | --- |
+   | `VITE_API_URL` | `https://vendo-api.omaralikg08.workers.dev` |
+   | `VITE_BASE_PATH` | `/` |
+
+5. Keep preview builds disabled until you configure isolated preview origins and data resources. Save the settings and verify the build succeeds. The existing frontend URL is `https://vendo.omaralikg08.workers.dev`.
+
+After Git integration is set up, pushes to `main` run the frontend build and deploy commands. Cloudflare’s documented path for an existing Worker is **Workers & Pages** → the Worker → **Settings** → **Builds** → **Connect**. For a custom domain, use the Worker’s **Settings** → **Domains & Routes** page and wait for HTTPS to become active before using the origin.
 
 ## Part 2 — Create D1 and R2 resources
 
@@ -134,57 +137,70 @@ Do not create a bucket or database under a different name unless you also update
 
 6. Do not run `npm run deploy` until you have replaced all three placeholders: D1 ID, R2 bucket, and `CORS_ORIGIN`. The guard will stop and list remaining values if any are incomplete.
 
-### Set up automatic Worker deployment from GitHub
+### Confirm automatic API Worker deployment from GitHub
 
-Cloudflare Workers Builds deploys the frontend static-assets Worker and API Worker as separate projects. They are separate from GitHub Actions.
+The `vendo-api` Worker is already connected to `Avatar002/Vendo`. Do not
+create a second API Worker. Verify the existing Git build settings in
+**Workers & Pages** → `vendo-api` → **Settings** → **Builds**:
 
-1. In **Workers & Pages**, choose **Create application** → **Workers** → **Connect to Git** / **Import a repository**.
-2. Authorize the GitHub connection if asked, then select `Avatar002/Vendo` and production branch `main`.
-3. Configure the monorepo settings:
+| Workers Builds setting | Value |
+| --- | --- |
+| Repository | `Avatar002/Vendo` |
+| Production branch | `main` |
+| Root directory | `backend/worker` |
+| Build command | Leave blank |
+| Deploy command | `npm run deploy` |
+| Preview builds | Disabled until separate non-production bindings exist |
 
-   | Workers Builds setting | Value |
-   | --- | --- |
-   | Root directory | `backend/worker` |
-   | Build command | Leave blank (no compile step is required) |
-   | Deploy command | `npm run deploy` |
-   | Production branch | `main` |
-   | Preview builds | Disable until separate non-production bindings exist |
+The API Worker is deployed at `https://vendo-api.omaralikg08.workers.dev`.
+The deployed health endpoint and its CORS response for the frontend origin have
+been verified.
 
-4. Select **Save and Deploy** / **Deploy**. The deploy command runs the placeholder guard and Wrangler. If it fails, read the reported missing value and fix `wrangler.jsonc`; never remove the guard to get around a resource/configuration error.
-5. The Worker name comes from Wrangler (`vendo-api`). Its default HTTPS hostname is `https://vendo-api.<your-account-subdomain>.workers.dev`. Copy the actual hostname shown in Cloudflare.
-
-`backend/worker/wrangler.jsonc` retires the previously deployed KV-backed `UserRealtime` namespace and declares a new `UserRealtimeSqlite` class using SQLite storage. This is necessary because Cloudflare does not allow changing an existing namespace's storage type in place. The approved deployment will permanently delete storage attached to the old namespace; this application stores chat history in D1, while the Durable Object holds live WebSocket connections/attachments. Workers Builds is what publishes the production Worker from `main`.
+`backend/worker/wrangler.jsonc` retires the previous KV-backed
+`UserRealtime` namespace and declares `UserRealtimeSqlite` with SQLite storage.
+This migration has already been deployed; the old namespace's attached storage
+was retired. Chat history is stored in D1, while the Durable Object coordinates
+live WebSocket connections and attachments.
 
 ### Add the JWT secret in Cloudflare
 
-1. Open **Workers & Pages** → `vendo-api` → **Settings** → **Variables and Secrets**.
-2. Under production runtime secrets, choose **Add** → **Secret**.
-3. Set the name to `JWT_SECRET`. Generate a unique random value locally, for example in PowerShell:
+`JWT_SECRET` is already configured as a production secret on `vendo-api`. Do
+not replace it or add it to GitHub or the frontend. If you need to verify it,
+check that the secret name is listed in **Workers & Pages** → `vendo-api` →
+**Settings** → **Variables and Secrets**; Cloudflare will not reveal its value.
+
+If you ever need to rotate it, first plan for existing users to sign in again
+because old tokens will stop working. Generate a new unique value locally, for
+example in PowerShell:
 
    ```powershell
    node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
    ```
 
-4. Paste the generated value directly into Cloudflare's secret field and save. Do not put it in `wrangler.jsonc`, GitHub variables, a `VITE_` variable, or a committed `.env` file. Do not send it to anyone.
-5. Confirm the secret is attached to the production Worker. A Worker redeploy does not need the secret in its build environment.
+Only enter the new value directly in Cloudflare's production secret field. Never
+put it in `wrangler.jsonc`, GitHub variables, a `VITE_` variable, or a committed
+`.env` file, and never send it to anyone.
 
-If the Git integration requires an initial deploy before the Worker appears in the dashboard, complete the deploy, immediately add the secret, and do not use registration/login until it is set.
+## Part 4 — Configure frontend builds for future deployments
 
-## Part 4 — Point the frontend Worker at the API and deploy its assets
-
-1. In the frontend Worker’s Git build settings, add/set these build environment variables:
+The frontend is already live at `https://vendo.omaralikg08.workers.dev`.
+After connecting it to GitHub in Part 1, set these build environment variables:
 
    | Variable | Value |
    | --- | --- |
-   | `VITE_API_URL` | API Worker HTTPS origin only, e.g. `https://vendo-api.<account-subdomain>.workers.dev` |
+   | `VITE_API_URL` | `https://vendo-api.omaralikg08.workers.dev` |
    | `VITE_BASE_PATH` | `/` |
 
    Do not add `/api/v1`, a trailing route, query string, or credentials to `VITE_API_URL`. It is public browser configuration, not a secret. These are build-time variables; do not add them as runtime Worker secrets.
 
-2. Save and retry the frontend Worker build. It runs `npm run build:cloudflare` and then `npx wrangler deploy`; the build deliberately fails if the API URL is missing or not an HTTPS origin.
-3. Wait for deployment to finish. Open the frontend Worker URL and verify it uses HTTPS.
-4. Open `<Worker-origin>/api/health`; expect HTTP 200 with `{"status":"ok"}`. This checks the Worker and D1 binding, not every API flow.
-5. In browser developer tools → **Network**, confirm requests go to the API Worker HTTPS hostname, with no `localhost`, mixed-content, or CORS errors. The frontend derives `wss://` for realtime from `VITE_API_URL`.
+Save the variables and build settings. The build runs `npm run build:cloudflare`
+and then `npx wrangler deploy`; it deliberately fails if the API URL is missing
+or not an HTTPS origin. Confirm that a Git-connected build succeeds after
+setup. The live API health endpoint returns HTTP 200 with `{"status":"ok"}`.
+
+In browser developer tools → **Network**, confirm requests go to the API
+Worker HTTPS hostname, with no `localhost`, mixed-content, or CORS errors. The
+frontend derives `wss://` for realtime from `VITE_API_URL`.
 
 To use a custom domain, open each Worker’s **Settings** → **Domains & Routes** and follow **Add** / **Custom domain**. Wait until HTTPS is active, then update the frontend build’s `VITE_API_URL` and the API Wrangler config’s `CORS_ORIGIN` to the exact origins and redeploy both Workers. A custom domain is optional.
 

@@ -26,9 +26,11 @@ steps. Users must register fresh accounts on the Cloudflare site. If you later
 want old accounts and their data, stop and plan a secure account-reset/data
 migration first.
 
-The API Worker is deployed and its HTTPS health endpoint has been verified.
-The frontend Worker still needs its Git build configuration and static assets
-deployment. Existing SQLite data has not been migrated.
+The API and frontend Workers are deployed. Live checks confirmed HTTP 200 for
+API health, API CORS for the frontend origin, the frontend root, a nested SPA
+route, and a built JavaScript asset. The frontend Worker still needs its
+GitHub Workers Builds connection for automatic future deployments. Existing
+SQLite data has not been migrated.
 
 
 BEFORE YOU START
@@ -57,98 +59,60 @@ its free allowance can be billed. Check current usage and pricing in Cloudflare
 before and after launch. Do not choose R2 Infrequent Access; the free allowance
 is for Standard storage.
 
-The Worker password hashing has been tested locally under a 10 ms Workerd CPU
-budget. A real Cloudflare deployment has not been tested. After launch, check
-the Worker's CPU metrics. If login or registration reports Error 1102, stop
-using the site and do not lower the password-hashing work factor.
+The deployed API health and frontend origin's CORS response are verified.
+Registration, login, CRUD, image upload, chat, and other account-dependent
+flows have not yet been tested against production. The password hashing was
+tested locally under a 10 ms Workerd CPU budget. After you register and test,
+check the Worker's CPU metrics. If login or registration reports Error 1102,
+stop using the site and do not lower the password-hashing work factor.
 
 
-STEP 1 - REVIEW AND PUSH THE PREPARED PROJECT TO GITHUB
--------------------------------------------------------
+STEP 1 - CONFIRM THE PREPARED COMMIT IS ON GITHUB
+-------------------------------------------------
 
-Cloudflare can only deploy code that is on GitHub. The files prepared in your
-local folder must be pushed before Cloudflare can build them.
+The prepared changes were pushed to the main branch in commit 152f37c. You do
+not need to repeat the staging, commit, or push commands in this guide.
 
-1. Open the Vendo folder in VS Code.
-2. Select the Source Control icon on the left.
-3. Review the changed files. The Cloudflare Worker is in:
+1. Open https://github.com/Avatar002/Vendo.
+2. Select the main branch and confirm commit 152f37c appears at the top.
+3. Open the Actions tab and confirm the repository checks pass.
 
-     backend/worker
-
-   The frontend setup is in:
-
-     frontend
-
-4. Make sure you are NOT committing:
-
-     .env
-     .dev.vars
-     backend/vendo.db
-     backend/uploads
-     any passwords, tokens, or API credentials
-
-   Those local secrets/data files are ignored by Git. Never add them manually.
-5. In VS Code, choose "Terminal" then "New Terminal". Confirm it is in the
-   repository root. You can check by entering:
-
-     git status --short
-
-6. Stage only the prepared deployment files with these commands:
-
-     git add .github/workflows/ci.yml .github/workflows/pages.yml .gitignore README.md backend/.env.example backend/worker frontend/.env.example frontend/package.json frontend/scripts frontend/src/api.js frontend/src/hooks/useRealtime.jsx frontend/tests/deployment.test.js frontend/tests/realtime.test.jsx frontend/vite.config.js frontend/wrangler.jsonc CLOUDFLARE_DEPLOYMENT_GUIDE.md CLOUDFLARE_DEPLOYMENT_GUIDE.txt
-     git status --short
-
-   Read the output. If a secret, .env, .dev.vars, database file, uploads, or
-   unrelated work is staged, do not commit it. Unstage that file in VS Code
-   Source Control before continuing.
-7. Enter:
-
-     git commit -m "Prepare Cloudflare deployment"
-     git push origin main
-
-   If your production branch is not named main, stop and use the correct
-   branch consistently in GitHub and Cloudflare.
-8. On github.com, open Avatar002/Vendo and confirm the commit appears on main.
-9. Open the GitHub Actions tab and allow the repository checks to finish. Fix
-   any failed checks before continuing.
-
-Do not use the old GitHub Pages deployment workflow. The frontend will be
-deployed as static assets by a Cloudflare Worker.
+Do not use the old GitHub Pages deployment workflow. The frontend is deployed
+as static assets by the existing Cloudflare Worker named vendo.
 
 
 STEP 2 - CONNECT THE FRONTEND STATIC-ASSETS WORKER
 --------------------------------------------------
 
-The Cloudflare dashboard in this account creates Git-connected Workers. This
-frontend is a static-assets Worker, not a Pages project.
+The frontend Worker named vendo already exists and is publicly deployed. Do
+not create another Worker with the same name. Connect the existing Worker to
+GitHub to enable automatic future deployments.
 
 1. Visit https://dash.cloudflare.com/ and open "Workers & Pages".
-2. Select "Create application" then "From Git repository".
-3. Connect GitHub if asked, then choose Avatar002/Vendo.
-4. Configure the Git build:
+2. Select the Worker named "vendo".
+3. Open "Settings", then "Builds", then select "Connect".
+4. Connect GitHub if asked, then choose Avatar002/Vendo and branch main.
+5. Configure the Git build:
 
-     Worker/project name:  vendo
-     Production branch:    main
-     Advanced Path:        frontend
-     Build command:        npm run build:cloudflare
-     Deploy command:       npx wrangler deploy
-     Preview builds:       disabled
+     Root directory:      frontend
+     Production branch:   main
+     Build command:       npm run build:cloudflare
+     Deploy command:      npx wrangler deploy
+     Preview builds:      disabled
 
-5. Add these as build environment variables (not secrets):
+6. Add these as build environment variables (not secrets):
 
-     VITE_API_URL = the HTTPS origin of the API Worker
+     VITE_API_URL = https://vendo-api.omaralikg08.workers.dev
      VITE_BASE_PATH = /
 
    Do not add /api/v1 or a route to VITE_API_URL.
-6. The frontend config at frontend/wrangler.jsonc publishes ./dist and enables
-   SPA routing. The frontend URL will be:
+7. The frontend config at frontend/wrangler.jsonc publishes ./dist and enables
+   SPA routing. The live frontend URL is:
 
-     https://vendo.YOUR-ACCOUNT-SUBDOMAIN.workers.dev
+     https://vendo.omaralikg08.workers.dev
 
-7. Use the exact Workers hostname shown by Cloudflare. Do not use
-   https://vendo.pages.dev; that address is not this frontend.
 8. Leave preview builds disabled until separate preview resources and origins
-   are configured.
+   are configured. Save the settings and confirm the build succeeds.
 
 After Git integration is set up, pushes to main build and deploy the frontend.
 
@@ -203,37 +167,28 @@ existing bucket is actually missing.
 The local backend/uploads folder is NOT copied to R2 by these steps.
 
 
-STEP 5 - SET THE FRONTEND ORIGIN IN THE WORKER CONFIG
------------------------------------------------------
+STEP 5 - VERIFY THE FRONTEND ORIGIN IN WORKER CONFIG
+----------------------------------------------------
 
-1. In backend/worker/wrangler.jsonc, find vars.CORS_ORIGIN.
-2. Set it to the exact frontend Worker origin. Example:
+The existing config already allows the deployed frontend origin:
 
-     "CORS_ORIGIN": "https://vendo.YOUR-ACCOUNT-SUBDOMAIN.workers.dev"
+     "CORS_ORIGIN": "https://vendo.omaralikg08.workers.dev"
 
-   Use only scheme and hostname. Do not add a path, trailing slash, or
-   /api/v1. Replace the example with the exact hostname Cloudflare assigns.
-3. Do not add limits.cpu_ms to wrangler.jsonc. Workers Free enforces the
-   10 ms CPU limit by default and Cloudflare rejects an explicit setting.
-   Do not lower the PBKDF2 work factor.
-4. Save the file.
+Do not add a path, trailing slash, or /api/v1 to this origin. Do not add
+limits.cpu_ms to wrangler.jsonc. Workers Free enforces the 10 ms CPU limit by
+default and Cloudflare rejects an explicit setting. Do not lower the PBKDF2
+work factor.
 
 The D1 ID, R2 bucket name, and CORS origin are configuration, not passwords.
-They must be present in the repository for the deployment guard to allow the
-Worker build. Never put JWT_SECRET in this file.
-
-After setting these values, commit and push this config update before creating
-the Workers Builds Git integration:
-
-     git add backend/worker/wrangler.jsonc
-     git commit -m "Configure Cloudflare resources"
-     git push origin main
+They are already set in the pushed repository config. Never put JWT_SECRET in
+this file. Do not edit these values unless the existing Cloudflare resources
+or frontend hostname actually change.
 
 
-STEP 6 - INSTALL WRANGLER AND APPLY THE EMPTY DATABASE SCHEMA
-------------------------------------------------------------
+STEP 6 - CHECK THE D1 MIGRATION STATUS
+--------------------------------------
 
-Use PowerShell. These commands do not deploy the site:
+Use PowerShell. Checking status does not deploy the site:
 
 1. Open PowerShell.
 2. Change directory to your local Vendo repository. Example:
@@ -272,92 +227,65 @@ If Wrangler identifies a different database, cancel. Do not run a remote
 migration against a database containing data you need.
 
 
-STEP 7 - CONNECT THE WORKER TO GITHUB FOR AUTOMATIC DEPLOYMENTS
---------------------------------------------------------------
+STEP 7 - VERIFY THE API WORKER GITHUB CONNECTION
+------------------------------------------------
 
-The frontend static-assets Worker and API Worker use separate Workers Builds
-projects. Each deploys its own part of the application.
+The API Worker already exists and is connected to Avatar002/Vendo. Do not
+create a second API Worker.
 
-1. Before connecting Workers Builds, save and commit the updated
-   backend/worker/wrangler.jsonc with the D1 ID, R2 name, and frontend Worker
-   origin.
-2. Push that commit to main.
-3. In the Cloudflare dashboard, open "Workers & Pages".
-4. Select "Create application", then "Workers", then "Connect to Git" or
-   "Import a repository".
-5. Connect GitHub if asked, then select Avatar002/Vendo and branch main.
-6. Set the monorepo/build values:
+1. In the Cloudflare dashboard, open "Workers & Pages" and select "vendo-api".
+2. Open "Settings", then "Builds". Verify the existing connection and settings:
 
-     Worker name:       vendo-api
+     Repository:        Avatar002/Vendo
+     Production branch: main
      Root directory:    backend/worker
      Build command:     leave blank
      Deploy command:    npm run deploy
-     Production branch: main
      Preview builds:    disabled
 
-7. Select "Save and Deploy" or "Deploy".
-8. The deployment guard checks the D1 ID, R2 name, HTTPS CORS origin, and
+3. If the connection is missing, choose "Connect" on this existing Worker;
+   do not create another Worker.
+4. The deployment guard checks the D1 ID, R2 name, HTTPS CORS origin, and
    rejects an explicit CPU limit setting on Free. If it reports a
    placeholder, fix wrangler.jsonc; do not remove the guard.
-9. Cloudflare may ask to enable the workers.dev address. Keep the free
+5. Cloudflare may ask to enable the workers.dev address. Keep the free
    workers.dev address for this guide. Do not buy a domain.
-10. Copy the HTTPS Worker address Cloudflare displays. It should look like:
+6. The API URL is:
 
-      https://vendo-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev
+      https://vendo-api.omaralikg08.workers.dev
 
-    Copy the real address; do not use this example literally.
+The frontend static-assets Worker is a separate Git build connection. Its
+settings are in STEP 2.
 
-Workers Builds automatically deploys pushes to main after setup. GitHub Actions
-CI runs separate checks; do not assume those checks block a Cloudflare deploy.
-Only push release changes to main after reviewing the GitHub Actions results.
+STEP 8 - VERIFY THE WORKER JWT SECRET
+-------------------------------------
 
+JWT_SECRET is already configured as a production secret on vendo-api.
 
-STEP 8 - ADD THE WORKER JWT SECRET
-----------------------------------
-
-Do this before anyone registers or signs in.
-
-1. Generate a random secret locally in PowerShell:
-
-     node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
-
-2. Copy the output into a password manager temporarily.
-3. In Cloudflare, open "Workers & Pages" and select the Worker "vendo-api".
-4. Open "Settings", then "Variables and Secrets".
-5. Under production runtime secrets, choose "Add" and then "Secret".
-6. Enter this variable name:
-
-     JWT_SECRET
-
-7. Paste the generated value directly into the Cloudflare secret field and
-   save it.
-8. Confirm it is stored as a secret for the production Worker.
-9. Never put this value in GitHub, wrangler.jsonc, a VITE_ variable, or a
+1. In Cloudflare, open "Workers & Pages" and select "vendo-api".
+2. Open "Settings", then "Variables and Secrets".
+3. Confirm the secret name JWT_SECRET is listed. Cloudflare will not show its
+   value. Do not replace it.
+4. Never put the secret in GitHub, wrangler.jsonc, a VITE_ variable, or a
    committed .env file. Never send it in chat.
 
-If Cloudflare required the first Worker deploy before it showed the secret
-settings, add the secret immediately after deploy. Do not allow registration
-or login until the secret is saved.
 
+STEP 9 - SET FRONTEND BUILD VARIABLES FOR FUTURE DEPLOYMENTS
+------------------------------------------------------------
 
-STEP 9 - SET THE FRONTEND API URL AND DEPLOY STATIC ASSETS
-----------------------------------------------------------
+The frontend Worker is already deployed. After connecting it to GitHub in
+STEP 2, set these values in its build settings:
 
-1. In the frontend Worker Git build settings, add or set these build variables:
-
-     VITE_API_URL = the Worker HTTPS origin only
+     VITE_API_URL = https://vendo-api.omaralikg08.workers.dev
      VITE_BASE_PATH = /
 
-   Example format for VITE_API_URL:
-
-     https://vendo-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev
-
-4. Do not add /api/v1, a trailing slash, a route, query string, or credentials
+1. Do not add /api/v1, a trailing slash, a route, query string, or credentials
    to VITE_API_URL.
-5. Save the variables.
-6. Save the build settings and run the frontend Worker deployment.
-7. Wait for the deployment to show Success.
-8. Open the frontend Worker URL in a browser. Confirm it starts with https://.
+2. Save the variables and the build settings. Check the first Git-connected
+   build completes successfully.
+3. The live frontend URL is:
+
+     https://vendo.omaralikg08.workers.dev
 
 VITE_API_URL is public browser configuration, not a secret. Do not put
 JWT_SECRET or passwords in any VITE_ variable.
@@ -368,10 +296,9 @@ STEP 10 - VERIFY THE LIVE SERVICES
 
 1. In a browser, open:
 
-     WORKER-HTTPS-ORIGIN/api/health
+     https://vendo-api.omaralikg08.workers.dev/api/health
 
-   Replace WORKER-HTTPS-ORIGIN with your real Worker address. Expect HTTP 200
-   and JSON containing "status":"ok".
+   Expect HTTP 200 and JSON containing "status":"ok".
 2. Open the frontend Worker site and refresh these pages directly:
 
      /listings
