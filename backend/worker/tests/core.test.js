@@ -43,7 +43,7 @@ test('Worker Durable Object migration retires the legacy namespace and provision
   const directory = dirname(fileURLToPath(import.meta.url));
   const config = JSON.parse(await readFile(resolve(directory, '../wrangler.jsonc'), 'utf8'));
   assert.equal(config.limits?.cpu_ms, undefined);
-  assert.equal(config.vars.CORS_ORIGIN, 'https://vendo.pages.dev');
+  assert.equal(config.vars.CORS_ORIGIN, 'https://vendo.omaralikg08.workers.dev');
   assert.equal(Object.keys(config.vars).some(name => name.startsWith('VITE_')), false);
   assert.equal(config.durable_objects.bindings.find(binding => binding.name === 'REALTIME')?.class_name, 'UserRealtimeSqlite');
   assert.equal(config.exports.UserRealtime.state, 'deleted');

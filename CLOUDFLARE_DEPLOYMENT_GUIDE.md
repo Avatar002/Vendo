@@ -4,12 +4,12 @@ This guide covers the Cloudflare deployment prepared in this repository. It does
 
 ## What is ready, and what is not
 
-- **Frontend:** React 18/Vite is prepared for Cloudflare Pages at the site root. Its Cloudflare build requires a real HTTPS API origin and supports Pages SPA routing.
+- **Frontend:** React 18/Vite is prepared for a Cloudflare Workers Static Assets Worker at the site root. Its Cloudflare build requires a real HTTPS API origin, and Wrangler serves SPA routes from `dist/index.html`.
 - **Worker API:** `backend/worker` contains an async Hono/Workers port of the existing `/api/v1` API. It uses D1, R2, Web Crypto JWT signing and PBKDF2-HMAC-SHA256 password hashes, rate-limit bindings, and a per-user Durable Object for chat and notifications.
 - **Existing backend:** `backend/src` remains the original Express/SQLite application. It has not been replaced.
 - **Database schema:** the nine existing SQL migrations were copied byte-for-byte to `backend/worker/migrations` in Wrangler's four-digit naming format. They were applied successfully to a fresh **local-only** D1 database. This creates a schema and default categories; it does not copy your users, listings, messages, or images.
 - **Local verification:** Worker tests, Wrangler's local D1 migration, a Wrangler dry-run build, and local API flows have been exercised. Registration, login, JWT authentication, and health requests succeeded under a local Workerd 10 ms CPU budget. Other API flows were also exercised locally, including listing CRUD, R2 image upload/read, favorites, offers/swaps, reviews, reports/moderation/admin, notifications, and cross-user WebSocket chat.
-- **Not verified:** no Cloudflare account, remote D1/R2 resource, production secret, production deployment, existing-data migration, or public-site flow has been created or tested.
+- **Deployment status:** the operator created D1 and R2 and deployed the API Worker. Its HTTPS health endpoint returned HTTP 200 with `{"status":"ok"}`. The frontend Worker still needs its Git build configuration and static assets deployment. Existing SQLite data has not been migrated.
 
 ### Cost decision before deploying
 
@@ -17,21 +17,21 @@ Workers Free enforces a **10 ms CPU limit** by default. Do not set `limits.cpu_m
 
 This guide follows the selected **fresh-account** launch: do not import existing bcrypt user rows or account-linked rows from the local SQLite database. The original database and uploads remain untouched. Existing bcrypt accounts cannot sign in to this Worker; safely retaining them requires a separate password-reset or identity-provider migration.
 
-Cloudflare Pages has a free offering. Workers Free has daily request, CPU, and subrequest limits. D1 Free has daily read/write quotas and 500 MB per-database storage (5 GB across the account); exceeding daily D1 quotas stops queries until reset. R2 Standard includes 10 GB-month storage, one million Class A requests, and 10 million Class B requests monthly; egress is free, but usage above the free allowance can be billed. Durable Objects also have daily Free limits. Check current Cloudflare pricing and usage dashboards regularly; these quotas are not unlimited production capacity.
+Workers Free has daily request, CPU, and subrequest limits. D1 Free has daily read/write quotas and 500 MB per-database storage (5 GB across the account); exceeding daily D1 quotas stops queries until reset. R2 Standard includes 10 GB-month storage, one million Class A requests, and 10 million Class B requests monthly; egress is free, but usage above the free allowance can be billed. Durable Objects also have daily Free limits. Check current Cloudflare pricing and usage dashboards regularly; these quotas are not unlimited production capacity.
 
 ## Architecture and compatibility
 
 | Area | Prepared Cloudflare implementation |
 | --- | --- |
-| Frontend | Cloudflare Pages; React/Vite, root base path, HTTPS API origin validation, SPA route fallback |
+| Frontend | Cloudflare Workers Static Assets; React/Vite, root base path, HTTPS API origin validation, SPA route fallback |
 | API | Cloudflare Worker in `backend/worker/src`; preserves the current REST paths and JSON response conventions |
 | Database | D1 SQLite binding with the existing schema migrations; D1 access is asynchronous |
 | Uploads | R2 object storage; JPEG/PNG/WebP signatures, 2 MiB per-image and five-images-per-listing defaults, stable `/uploads/...` URLs |
 | Authentication | Bearer JWT, eight-hour expiry, HMAC-SHA256 via Web Crypto; new Worker passwords use salted PBKDF2-HMAC-SHA256 |
 | Realtime | Authenticated Worker WebSocket upgrade and Durable Object coordination per user |
-| HTTPS/CORS | HTTPS Pages/Workers hostnames, HTTPS enforcement, HSTS, exact configured frontend origin, and preflight responses |
+| HTTPS/CORS | HTTPS Workers hostnames, HTTPS enforcement, HSTS, exact configured frontend origin, and preflight responses |
 
-The original Express application cannot run unchanged in Workers: it relies on synchronous `better-sqlite3`, Multer/local disk writes, a Node HTTP server, and an in-memory WebSocket map. The new Worker implementation replaces those runtime-specific pieces while leaving the Express app intact. `backend/worker/wrangler.jsonc` intentionally contains placeholder D1/R2 values; the deployment script refuses to deploy until you replace them and set the real Pages origin.
+The original Express application cannot run unchanged in Workers: it relies on synchronous `better-sqlite3`, Multer/local disk writes, a Node HTTP server, and an in-memory WebSocket map. The new API Worker implementation replaces those runtime-specific pieces while leaving the Express app intact. `backend/worker/wrangler.jsonc` contains the configured D1/R2 resources and the frontend Worker origin.
 
 All current API route groups are represented: auth, profiles, categories, listing search/CRUD/images, offers and swaps, messages/reviews, favorites, notifications, reports, moderation, admin analytics/users/audit, health, and `/ws`. `README.md` has the route-by-route API reference.
 
@@ -39,34 +39,39 @@ All current API route groups are represented: auth, profiles, categories, listin
 
 1. Use a GitHub account that can access `Avatar002/Vendo` and a Cloudflare account.
 2. Install Node.js 22 on your computer. In PowerShell, `node --version` should print `v22.x`.
-3. Keep the account on Workers Free for this setup. Pages and the initial `*.pages.dev`/`*.workers.dev` hostnames do not require buying a custom domain.
+3. Keep the account on Workers Free for this setup. The default `*.workers.dev` hostnames do not require buying a custom domain.
 4. Do not upload `.env`, `.dev.vars`, database files, or local upload folders to GitHub. Do not paste `JWT_SECRET` or other credentials into chat.
 
-## Part 1 — Connect the frontend to Cloudflare Pages
+## Part 1 — Connect the frontend static-assets Worker
 
-Create the Pages project first so you know the exact production origin that the API must allow.
+The Cloudflare dashboard in this account creates Git-connected Workers. This frontend is a static-assets Worker (not Pages): its Wrangler config publishes `frontend/dist` and returns the SPA entry point for client-side routes.
 
 1. Sign in at the [Cloudflare dashboard](https://dash.cloudflare.com/).
-2. Open **Workers & Pages** → **Create application** → **Pages** → **Connect to Git** (dashboard wording can vary).
-3. Choose **Connect GitHub**, authorize access only to `Avatar002/Vendo` if the GitHub prompt offers repository selection, then select that repository.
-4. Set:
+2. Open **Workers & Pages** → **Create application** → **From Git repository** and select `Avatar002/Vendo`.
+3. Configure the Git build:
 
-   | Pages setting | Value |
+   | Workers Builds setting | Value |
    | --- | --- |
-   | Project name | `vendo` if available |
+   | Project/Worker name | `vendo` |
    | Production branch | `main` |
-   | Root directory | `frontend` |
-   | Framework preset | Vite/React (Vite), if offered |
+   | Root directory / advanced Path | `frontend` |
    | Build command | `npm run build:cloudflare` |
-   | Build output directory | `dist` |
+   | Deploy command | `npx wrangler deploy` |
+   | Preview builds | Disabled |
 
-5. Create/save the project. Its production hostname will be `https://<project-name>.pages.dev`.
-6. The first build may fail because `VITE_API_URL` must be a real HTTPS API origin. That is deliberate; do not enter a fake URL. Finish the API setup in Part 2, then return to the Pages project and set the real URL before retrying its build.
-7. Leave preview deployments disabled until you create a separate preview Worker, database, bucket, and CORS origin. A preview must not share production user data by accident.
+4. Add build environment variables (not secrets): `VITE_API_URL` set to the API Worker HTTPS origin and `VITE_BASE_PATH` set to `/`. The API origin must not include `/api/v1` or a trailing path.
+5. The frontend Wrangler config is `frontend/wrangler.jsonc`; it points at `./dist` and enables SPA routing. The deployed address will be `https://vendo.<account-subdomain>.workers.dev`.
+6. Confirm that address is available and matches `CORS_ORIGIN` in the API Worker config before publishing. The previously assumed `vendo.pages.dev` address is not the frontend URL.
+7. Leave preview builds disabled until you configure isolated preview origins and data resources.
 
-Cloudflare Pages' Git integration automatically builds pushes to `main`. For a custom domain, use **Workers & Pages** → your Pages project → **Custom domains** → **Set up a custom domain**. Follow the DNS instructions Cloudflare displays and wait for the domain and HTTPS certificate to show active before using it as `CORS_ORIGIN`.
+After Git integration is set up, pushes to `main` run the frontend build and deploy commands. For a custom domain, use the Worker’s **Settings** → **Domains & Routes** page and wait for HTTPS to become active before using the origin.
 
 ## Part 2 — Create D1 and R2 resources
+
+You already created `vendo-db` and `vendo-images`. Do not create duplicates.
+Verify that the existing D1 database ID and R2 bucket name match
+`backend/worker/wrangler.jsonc`; the steps below are only for a resource that is
+actually missing.
 
 ### Create the D1 database
 
@@ -86,7 +91,7 @@ Do not create a bucket or database under a different name unless you also update
 
 ## Part 3 — Configure and migrate the Worker schema
 
-1. In `backend/worker/wrangler.jsonc`, replace `vars.CORS_ORIGIN` with the exact Pages origin, for example `https://vendo.pages.dev` (scheme and hostname only; no trailing slash, path, or API suffix).
+1. In `backend/worker/wrangler.jsonc`, set `vars.CORS_ORIGIN` to the exact frontend Worker origin, for example `https://vendo.<account-subdomain>.workers.dev` (scheme and hostname only; no trailing slash, path, or API suffix).
 2. Review the other runtime settings:
 
    | Setting | Default | Purpose |
@@ -115,19 +120,23 @@ Do not create a bucket or database under a different name unless you also update
    npx wrangler login
    ```
 
-5. Apply the schema to the remote D1 database **you created for this project**:
+5. Check the migration status of the remote D1 database:
 
    ```powershell
-   npm run db:migrate:remote
+   npx wrangler d1 migrations list vendo-db --remote
    ```
 
-   Confirm Wrangler names the `vendo-db` database and asks to apply migrations `0001` through `0009`. Approve only if the target is the new, empty database. Expect a `d1_migrations` history table and the application's tables/categories. This creates schema and default categories; it does not import your old SQLite records.
+   The migrations for your database were already applied. If Wrangler shows all
+   migrations through `0009` applied and none pending, do not rerun them. If any
+   are pending, first confirm Wrangler identifies the intended `vendo-db` using
+   the configured database ID, then run `npm run db:migrate:remote`. This creates
+   schema and default categories; it does not import your old SQLite records.
 
 6. Do not run `npm run deploy` until you have replaced all three placeholders: D1 ID, R2 bucket, and `CORS_ORIGIN`. The guard will stop and list remaining values if any are incomplete.
 
 ### Set up automatic Worker deployment from GitHub
 
-Cloudflare Workers Builds has its own Git integration; it is separate from the Pages project and from GitHub Actions.
+Cloudflare Workers Builds deploys the frontend static-assets Worker and API Worker as separate projects. They are separate from GitHub Actions.
 
 1. In **Workers & Pages**, choose **Create application** → **Workers** → **Connect to Git** / **Import a repository**.
 2. Authorize the GitHub connection if asked, then select `Avatar002/Vendo` and production branch `main`.
@@ -161,23 +170,23 @@ Cloudflare Workers Builds has its own Git integration; it is separate from the P
 
 If the Git integration requires an initial deploy before the Worker appears in the dashboard, complete the deploy, immediately add the secret, and do not use registration/login until it is set.
 
-## Part 4 — Point Pages at the Worker and deploy the frontend
+## Part 4 — Point the frontend Worker at the API and deploy its assets
 
-1. In **Workers & Pages** → your Pages project → **Settings** → **Variables and Secrets**, add/set these for **Production**:
+1. In the frontend Worker’s Git build settings, add/set these build environment variables:
 
    | Variable | Value |
    | --- | --- |
-   | `VITE_API_URL` | Worker HTTPS origin only, e.g. `https://vendo-api.<account-subdomain>.workers.dev` |
+   | `VITE_API_URL` | API Worker HTTPS origin only, e.g. `https://vendo-api.<account-subdomain>.workers.dev` |
    | `VITE_BASE_PATH` | `/` |
 
-   Do not add `/api/v1`, a trailing route, query string, or credentials to `VITE_API_URL`. It is public browser configuration, not a secret.
+   Do not add `/api/v1`, a trailing route, query string, or credentials to `VITE_API_URL`. It is public browser configuration, not a secret. These are build-time variables; do not add them as runtime Worker secrets.
 
-2. Save and retry the Pages deployment. The build runs `npm run build:cloudflare`; it deliberately fails if the API URL is missing or not an HTTPS origin.
-3. Wait for the Pages deployment to finish. Open the production Pages URL and verify it uses HTTPS.
+2. Save and retry the frontend Worker build. It runs `npm run build:cloudflare` and then `npx wrangler deploy`; the build deliberately fails if the API URL is missing or not an HTTPS origin.
+3. Wait for deployment to finish. Open the frontend Worker URL and verify it uses HTTPS.
 4. Open `<Worker-origin>/api/health`; expect HTTP 200 with `{"status":"ok"}`. This checks the Worker and D1 binding, not every API flow.
-5. In browser developer tools → **Network**, confirm requests go to the Worker HTTPS hostname, with no `localhost`, mixed-content, or CORS errors. The frontend derives `wss://` for realtime from `VITE_API_URL`.
+5. In browser developer tools → **Network**, confirm requests go to the API Worker HTTPS hostname, with no `localhost`, mixed-content, or CORS errors. The frontend derives `wss://` for realtime from `VITE_API_URL`.
 
-To use a custom domain for the API, open **Workers & Pages** → `vendo-api` → **Settings** → **Domains & Routes** and follow **Add** / **Custom domain**. Wait until HTTPS is active, then update Pages' `VITE_API_URL` and Wrangler's `CORS_ORIGIN` to the new API/frontend origins respectively and deploy both changes. A custom domain is optional.
+To use a custom domain, open each Worker’s **Settings** → **Domains & Routes** and follow **Add** / **Custom domain**. Wait until HTTPS is active, then update the frontend build’s `VITE_API_URL` and the API Wrangler config’s `CORS_ORIGIN` to the exact origins and redeploy both Workers. A custom domain is optional.
 
 ## Part 5 — Create your first administrator
 
@@ -197,8 +206,8 @@ Production demo seeding is not enabled. Register your own account through the si
 
 | Name | Where it belongs | Secret? |
 | --- | --- | --- |
-| `VITE_API_URL` | Pages Production build variables | No; included in browser code |
-| `VITE_BASE_PATH` | Pages Production build variables | No |
+| `VITE_API_URL` | Frontend Worker build environment | No; included in browser code |
+| `VITE_BASE_PATH` | Frontend Worker build environment | No |
 | `CORS_ORIGIN` | `backend/worker/wrangler.jsonc` runtime `vars` | No |
 | `USD_TO_EGP`, `MAX_IMAGE_BYTES`, `MAX_IMAGES`, `FORCE_HTTPS` | Worker runtime `vars` in Wrangler config | No |
 | `JWT_SECRET` | Worker runtime secret in Cloudflare dashboard | **Yes** |
@@ -233,7 +242,7 @@ Do not use Hyperdrive for the existing local SQLite database. Hyperdrive connect
 
 Before calling the live site ready, test these against the actual Cloudflare services:
 
-- [ ] Pages and Worker health endpoints load over HTTPS.
+- [ ] Frontend and API Worker endpoints load over HTTPS.
 - [ ] Refreshing `/listings`, `/offers`, `/profile`, a listing detail, and a chat route loads the SPA.
 - [ ] Register, sign in/out, expired-token handling, and correct role authorization work.
 - [ ] Create/edit/remove listings; test search, favorites, offers, cancellation, swap acceptance, and reviews.
@@ -248,12 +257,12 @@ Before calling the live site ready, test these against the actual Cloudflare ser
 
 | Symptom | What to check |
 | --- | --- |
-| `npm run deploy` lists placeholders | Replace D1 ID, R2 bucket name, and HTTPS Pages `CORS_ORIGIN` in `backend/worker/wrangler.jsonc`; do not remove the validation script. |
+| API `npm run deploy` lists placeholders | Replace D1 ID, R2 bucket name, and HTTPS frontend Worker `CORS_ORIGIN` in `backend/worker/wrangler.jsonc`; do not remove the validation script. |
 | Wrangler says a binding is missing | Check the binding names `DB`, `BUCKET`, `REALTIME`, `API_LIMITER`, and `AUTH_LIMITER` and that the D1/R2 resource names match the dashboard. |
 | Deploy fails with error 100328 about CPU limits | Remove `limits.cpu_ms` from `wrangler.jsonc`; Workers Free enforces 10 ms by default and rejects explicit CPU limit settings. |
 | Login/register returns 500 or Worker error 1102 | Confirm `JWT_SECRET` is set as a production secret and the new Worker version is deployed. Check Worker CPU metrics. Do not lower PBKDF2 iterations as a workaround; review the Free-plan compatibility before opening the site. |
-| Browser reports CORS | Set `CORS_ORIGIN` to the exact Pages HTTPS origin (no path/trailing slash), redeploy the Worker, and set Pages `VITE_API_URL` to the Worker HTTPS origin. |
-| Pages build rejects its API URL | Set production `VITE_API_URL` to an HTTPS origin only. It must not include `/api/v1`, a path, query, credentials, or fragment. |
+| Browser reports CORS | Set `CORS_ORIGIN` to the exact frontend Worker HTTPS origin (no path/trailing slash), redeploy the API Worker, and set frontend build `VITE_API_URL` to the API Worker HTTPS origin. |
+| Frontend build rejects its API URL | Set build `VITE_API_URL` to an HTTPS origin only. It must not include `/api/v1`, a path, query, credentials, or fragment. |
 | Images do not load | Check the `BUCKET` binding and object URL at `<Worker-origin>/uploads/<key>`; local uploads are not transferred automatically. |
 | WebSockets fail | Check the `REALTIME` binding and deployment's Durable Object migration. The browser origin must match `CORS_ORIGIN`; use the Worker hostname for the API URL so the app chooses `wss://`. |
 | D1 migration errors | Confirm the remote database name/ID before retrying. Do not apply a schema migration to a database containing data without a backup and explicit review. |
@@ -262,8 +271,8 @@ Before calling the live site ready, test these against the actual Cloudflare ser
 
 ## Official references
 
-- [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/)
-- [Cloudflare Pages build configuration and SPA behavior](https://developers.cloudflare.com/pages/configuration/serving-pages/)
+- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+- [Cloudflare Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
 - [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
 - [Workers CPU limits](https://developers.cloudflare.com/workers/platform/limits/)
 - [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)

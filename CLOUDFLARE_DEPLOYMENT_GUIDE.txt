@@ -3,13 +3,13 @@ VENDO - CLOUDFLARE FREE DEPLOYMENT GUIDE
 
 This guide is for the prepared Cloudflare setup:
 
-  Frontend: Cloudflare Pages
+  Frontend: Cloudflare Workers Static Assets
   API:      Cloudflare Worker
   Database: Cloudflare D1
   Images:   Cloudflare R2 Standard
   Realtime: Cloudflare Durable Objects
 
-It uses free-tier services and the default pages.dev/workers.dev HTTPS addresses.
+It uses free-tier services and the default workers.dev HTTPS addresses.
 It does not use a paid Workers plan or buy a domain.
 
 IMPORTANT ACCOUNT/DATA DECISION
@@ -26,8 +26,9 @@ steps. Users must register fresh accounts on the Cloudflare site. If you later
 want old accounts and their data, stop and plan a secure account-reset/data
 migration first.
 
-No Cloudflare resources or live deployments have been created for you. The
-repository changes are local until YOU commit and push them to GitHub.
+The API Worker is deployed and its HTTPS health endpoint has been verified.
+The frontend Worker still needs its Git build configuration and static assets
+deployment. Existing SQLite data has not been migrated.
 
 
 BEFORE YOU START
@@ -51,8 +52,6 @@ Free is not unlimited. Current documented allowances include:
                 5 million rows read/day, 100,000 rows written/day.
   R2 Standard:  10 GB-month storage, 1 million Class A requests/month,
                 10 million Class B requests/month; internet egress is free.
-  Pages Free:   500 builds/month.
-
 D1 stops serving queries after its daily free quota is exceeded. R2 usage above
 its free allowance can be billed. Check current usage and pricing in Cloudflare
 before and after launch. Do not choose R2 Infrequent Access; the free allowance
@@ -96,7 +95,7 @@ local folder must be pushed before Cloudflare can build them.
 
 6. Stage only the prepared deployment files with these commands:
 
-     git add .github/workflows/ci.yml .github/workflows/pages.yml .gitignore README.md backend/.env.example backend/worker frontend/.env.example frontend/package.json frontend/scripts frontend/src/api.js frontend/src/hooks/useRealtime.jsx frontend/tests/deployment.test.js frontend/tests/realtime.test.jsx frontend/vite.config.js CLOUDFLARE_DEPLOYMENT_GUIDE.md CLOUDFLARE_DEPLOYMENT_GUIDE.txt
+     git add .github/workflows/ci.yml .github/workflows/pages.yml .gitignore README.md backend/.env.example backend/worker frontend/.env.example frontend/package.json frontend/scripts frontend/src/api.js frontend/src/hooks/useRealtime.jsx frontend/tests/deployment.test.js frontend/tests/realtime.test.jsx frontend/vite.config.js frontend/wrangler.jsonc CLOUDFLARE_DEPLOYMENT_GUIDE.md CLOUDFLARE_DEPLOYMENT_GUIDE.txt
      git status --short
 
    Read the output. If a secret, .env, .dev.vars, database file, uploads, or
@@ -114,45 +113,52 @@ local folder must be pushed before Cloudflare can build them.
    any failed checks before continuing.
 
 Do not use the old GitHub Pages deployment workflow. The frontend will be
-deployed by Cloudflare Pages.
+deployed as static assets by a Cloudflare Worker.
 
 
-STEP 2 - CREATE THE CLOUDFLARE PAGES PROJECT
----------------------------------------------
+STEP 2 - CONNECT THE FRONTEND STATIC-ASSETS WORKER
+--------------------------------------------------
 
-1. Visit https://dash.cloudflare.com/ and sign in.
-2. Select your account.
-3. Open "Workers & Pages".
-4. Select "Create application", then "Pages", then "Connect to Git".
-5. Connect GitHub. If asked which repositories Cloudflare may access, grant
-   access to Avatar002/Vendo only.
-6. Select the Avatar002/Vendo repository and production branch "main".
-7. Enter these build settings:
+The Cloudflare dashboard in this account creates Git-connected Workers. This
+frontend is a static-assets Worker, not a Pages project.
 
-     Project name:             vendo (if available)
-     Production branch:        main
-     Root directory:           frontend
-     Framework preset:         Vite, if offered
-     Build command:            npm run build:cloudflare
-     Build output directory:   dist
+1. Visit https://dash.cloudflare.com/ and open "Workers & Pages".
+2. Select "Create application" then "From Git repository".
+3. Connect GitHub if asked, then choose Avatar002/Vendo.
+4. Configure the Git build:
 
-8. Create/save the Pages project.
-9. Write down its production address, for example:
+     Worker/project name:  vendo
+     Production branch:    main
+     Advanced Path:        frontend
+     Build command:        npm run build:cloudflare
+     Deploy command:       npx wrangler deploy
+     Preview builds:       disabled
 
-     https://vendo.pages.dev
+5. Add these as build environment variables (not secrets):
 
-   Use the exact address Cloudflare displays. You will need it for CORS.
-10. The first Pages build may fail because VITE_API_URL is not set yet. This is
-    expected. Do not enter a fake API address. You will set the real Worker
-    address after the Worker has deployed.
+     VITE_API_URL = the HTTPS origin of the API Worker
+     VITE_BASE_PATH = /
 
-Pages automatically builds the production branch after future pushes to main.
-Do not enable preview deployments yet. A preview needs separate test D1/R2
-resources, a separate Worker secret, and its own CORS origin.
+   Do not add /api/v1 or a route to VITE_API_URL.
+6. The frontend config at frontend/wrangler.jsonc publishes ./dist and enables
+   SPA routing. The frontend URL will be:
+
+     https://vendo.YOUR-ACCOUNT-SUBDOMAIN.workers.dev
+
+7. Use the exact Workers hostname shown by Cloudflare. Do not use
+   https://vendo.pages.dev; that address is not this frontend.
+8. Leave preview builds disabled until separate preview resources and origins
+   are configured.
+
+After Git integration is set up, pushes to main build and deploy the frontend.
 
 
 STEP 3 - CREATE THE EMPTY D1 DATABASE
 -------------------------------------
+
+You already created vendo-db. Do not create a duplicate. Verify that its
+Database ID matches backend/worker/wrangler.jsonc. Use the creation steps only
+if the existing database is actually missing.
 
 1. In the Cloudflare dashboard, open "Workers & Pages" or "Storage & databases".
 2. Select "D1" or "D1 SQL database".
@@ -174,6 +180,10 @@ STEP 3 - CREATE THE EMPTY D1 DATABASE
 
 STEP 4 - CREATE THE R2 IMAGE BUCKET
 -----------------------------------
+
+You already created vendo-images. Do not create a duplicate. Verify the bucket
+name matches backend/worker/wrangler.jsonc. Use the creation steps only if the
+existing bucket is actually missing.
 
 1. In the Cloudflare dashboard, open "R2 Object Storage".
 2. Select "Create bucket".
@@ -197,12 +207,12 @@ STEP 5 - SET THE FRONTEND ORIGIN IN THE WORKER CONFIG
 -----------------------------------------------------
 
 1. In backend/worker/wrangler.jsonc, find vars.CORS_ORIGIN.
-2. Replace its placeholder with the exact Pages production origin. Example:
+2. Set it to the exact frontend Worker origin. Example:
 
-     "CORS_ORIGIN": "https://vendo.pages.dev"
+     "CORS_ORIGIN": "https://vendo.YOUR-ACCOUNT-SUBDOMAIN.workers.dev"
 
    Use only scheme and hostname. Do not add a path, trailing slash, or
-   /api/v1. If your Pages project has a different hostname, use that instead.
+   /api/v1. Replace the example with the exact hostname Cloudflare assigns.
 3. Do not add limits.cpu_ms to wrangler.jsonc. Workers Free enforces the
    10 ms CPU limit by default and Cloudflare rejects an explicit setting.
    Do not lower the PBKDF2 work factor.
@@ -245,14 +255,16 @@ Use PowerShell. These commands do not deploy the site:
 
    A Cloudflare authorization page opens in your browser. Sign in and approve
    Wrangler. Do not create an API token in the codebase.
-6. Confirm wrangler.jsonc contains the new database ID and the intended
-   database name before applying migrations.
-7. Apply the schema to the remote D1 database:
+6. Confirm wrangler.jsonc contains the existing database ID and intended
+   database name.
+7. Check the migration status:
 
-     npm run db:migrate:remote
+     npx wrangler d1 migrations list vendo-db --remote
 
-8. Wrangler should list migrations 0001 through 0009 for vendo-db. Review the
-   database name before confirming. Apply them only to the new empty database.
+8. The migrations for your database were already applied. If migrations 0001
+   through 0009 are applied and none are pending, stop here. If any are
+   pending, verify the account and database ID before running
+   npm run db:migrate:remote.
 9. The migrations create tables and default categories. They do NOT import your
    old users, listings, messages, uploads, or other local records.
 
@@ -263,11 +275,12 @@ migration against a database containing data you need.
 STEP 7 - CONNECT THE WORKER TO GITHUB FOR AUTOMATIC DEPLOYMENTS
 --------------------------------------------------------------
 
-The Worker and Pages use separate GitHub integrations. Pages does not deploy
-the Worker.
+The frontend static-assets Worker and API Worker use separate Workers Builds
+projects. Each deploys its own part of the application.
 
 1. Before connecting Workers Builds, save and commit the updated
-   backend/worker/wrangler.jsonc with the D1 ID, R2 name, and Pages origin.
+   backend/worker/wrangler.jsonc with the D1 ID, R2 name, and frontend Worker
+   origin.
 2. Push that commit to main.
 3. In the Cloudflare dashboard, open "Workers & Pages".
 4. Select "Create application", then "Workers", then "Connect to Git" or
@@ -327,12 +340,10 @@ settings, add the secret immediately after deploy. Do not allow registration
 or login until the secret is saved.
 
 
-STEP 9 - SET THE FRONTEND API URL AND DEPLOY PAGES
--------------------------------------------------
+STEP 9 - SET THE FRONTEND API URL AND DEPLOY STATIC ASSETS
+----------------------------------------------------------
 
-1. In Cloudflare, open "Workers & Pages" and select the Vendo Pages project.
-2. Open "Settings", then "Variables and Secrets".
-3. Under the Production environment, add or set:
+1. In the frontend Worker Git build settings, add or set these build variables:
 
      VITE_API_URL = the Worker HTTPS origin only
      VITE_BASE_PATH = /
@@ -344,10 +355,9 @@ STEP 9 - SET THE FRONTEND API URL AND DEPLOY PAGES
 4. Do not add /api/v1, a trailing slash, a route, query string, or credentials
    to VITE_API_URL.
 5. Save the variables.
-6. In the Pages project, open "Deployments" and retry the failed production
-   deployment. If needed, push a new commit to main to trigger a build.
-7. Wait for the production deployment to show Success.
-8. Open the Pages URL in a browser. Confirm it starts with https://.
+6. Save the build settings and run the frontend Worker deployment.
+7. Wait for the deployment to show Success.
+8. Open the frontend Worker URL in a browser. Confirm it starts with https://.
 
 VITE_API_URL is public browser configuration, not a secret. Do not put
 JWT_SECRET or passwords in any VITE_ variable.
@@ -362,7 +372,7 @@ STEP 10 - VERIFY THE LIVE SERVICES
 
    Replace WORKER-HTTPS-ORIGIN with your real Worker address. Expect HTTP 200
    and JSON containing "status":"ok".
-2. Open the Pages site and refresh these pages directly:
+2. Open the frontend Worker site and refresh these pages directly:
 
      /listings
      /offers
@@ -370,7 +380,7 @@ STEP 10 - VERIFY THE LIVE SERVICES
      a listing detail page
      a chat page
 
-   They should load without a Pages 404.
+   The Worker SPA fallback should return the app shell for each route.
 3. Register a brand-new test account. Use a password at least 8 characters
    long. Do not use any existing local test account; this D1 starts empty.
 4. Sign out and sign in again with the new account.
@@ -419,7 +429,7 @@ FUTURE UPDATES
 1. Make changes locally and run the relevant tests.
 2. Review GitHub Actions and wait for CI to pass.
 3. Commit and push approved changes to main.
-4. Cloudflare Pages builds the frontend automatically.
+4. Cloudflare Workers Builds deploys the frontend static assets automatically.
 5. Cloudflare Workers Builds deploys the Worker automatically.
 6. Check both Cloudflare deployment histories after each push.
 7. Never commit .env, .dev.vars, database files, uploaded files, or secrets.
@@ -430,13 +440,13 @@ FUTURE UPDATES
 TROUBLESHOOTING
 ---------------
 
-Pages build says VITE_API_URL is missing:
-  Set the Production VITE_API_URL to the real Worker HTTPS origin, then retry
-  the Pages build. Do not enter a fake hostname.
+Frontend build says VITE_API_URL is missing:
+  Set the VITE_API_URL build variable to the real API Worker HTTPS origin, then
+  retry the frontend build. Do not enter a fake hostname.
 
 Worker deploy guard lists D1/R2/CORS placeholders:
   Check backend/worker/wrangler.jsonc. The D1 ID, bucket name, and exact
-  Pages HTTPS origin must match the resources you created.
+  frontend Worker HTTPS origin must match the address Cloudflare assigned.
 
 Login or registration returns an error:
   Confirm JWT_SECRET is saved as a Worker runtime secret. Check Worker logs
@@ -449,9 +459,9 @@ Login says a password reset is needed:
   separately designed account-recovery process.
 
 Browser reports a CORS error:
-  Set CORS_ORIGIN in wrangler.jsonc to the exact Pages production origin,
-  without a path or trailing slash. Push the change and let Workers Builds
-  redeploy. Confirm Pages VITE_API_URL points to the Worker origin.
+  Set CORS_ORIGIN in backend/worker/wrangler.jsonc to the exact frontend Worker
+  origin, without a path or trailing slash. Push the change and let Workers
+  Builds redeploy. Confirm frontend VITE_API_URL points to the API Worker.
 
 Images do not load:
   Confirm the BUCKET binding and exact R2 bucket name. The bucket should remain
@@ -477,8 +487,8 @@ OFFICIAL CLOUDFLARE REFERENCES
 Dashboard:
   https://dash.cloudflare.com/
 
-Pages Git integration:
-  https://developers.cloudflare.com/pages/get-started/git-integration/
+Workers Static Assets:
+  https://developers.cloudflare.com/workers/static-assets/
 
 Workers Builds:
   https://developers.cloudflare.com/workers/ci-cd/builds/configuration/

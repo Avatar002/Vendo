@@ -129,13 +129,13 @@ The backend suite runs against an in-memory database and covers authentication, 
 
 ### Cloudflare deployment status
 
-The React/Vite frontend is prepared for Cloudflare Pages. A separate Worker implementation is in `backend/worker`: it ports the existing API to async D1 statements, stores uploads in R2, and coordinates authenticated WebSockets with a per-user Durable Object. The nine schema migrations are copied unchanged and tested against local D1. The original Express backend remains intact.
+The React/Vite frontend is prepared as a Cloudflare Workers Static Assets app in `frontend/wrangler.jsonc`, with SPA routing and HTTPS API configuration. A separate API Worker implementation is in `backend/worker`: it ports the existing API to async D1 statements, stores uploads in R2, and coordinates authenticated WebSockets with a per-user Durable Object. The nine schema migrations are copied unchanged and tested against local D1. The original Express backend remains intact.
 
-No Cloudflare resources, deployment, production secrets, or existing database/upload migration have been created. Wrangler's config intentionally has D1/R2/CORS placeholders and the deploy script rejects them. Local Worker tests and a Wrangler dry run do not prove a live Cloudflare deployment.
+The `vendo-api` Worker is deployed and its HTTPS health endpoint has been verified. The frontend Worker still needs its Git build configuration and static assets deployment. Existing SQLite users, records, and uploads have not been migrated.
 
 The Worker uses PBKDF2-HMAC-SHA256 via Web Crypto for new accounts. Workers Free enforces its 10 ms CPU limit by default; the Worker config intentionally does not set `limits.cpu_ms`, which Cloudflare rejects on Free. Registration and login passed a local Workerd CPU-budget test. A live Cloudflare Free deployment still needs to be monitored for CPU-limit errors. This setup starts with a fresh D1 account set: do not import local bcrypt user rows or rows linked to those users. The original Express backend and its local data remain intact.
 
-Follow [CLOUDFLARE_DEPLOYMENT_GUIDE.txt](./CLOUDFLARE_DEPLOYMENT_GUIDE.txt) for the beginner-friendly plain-text deployment checklist, or [CLOUDFLARE_DEPLOYMENT_GUIDE.md](./CLOUDFLARE_DEPLOYMENT_GUIDE.md) for the full technical guide. Cloudflare Pages Git integration deploys the frontend from `main`; Cloudflare Workers Builds separately deploys the API from `main`. The old GitHub Pages workflow remains manual-only.
+Follow [CLOUDFLARE_DEPLOYMENT_GUIDE.txt](./CLOUDFLARE_DEPLOYMENT_GUIDE.txt) for the beginner-friendly plain-text deployment checklist, or [CLOUDFLARE_DEPLOYMENT_GUIDE.md](./CLOUDFLARE_DEPLOYMENT_GUIDE.md) for the full technical guide. Cloudflare Workers Builds deploys the frontend static assets and API as separate Workers from `main`. The old GitHub Pages workflow remains manual-only.
 
 ### Docker
 

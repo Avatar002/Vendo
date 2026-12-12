@@ -24,7 +24,7 @@ try {
     problems.push('Set CORS_ORIGIN to the exact HTTPS frontend origin with no path or trailing slash.');
   }
   if (origin.hostname.includes('replace')) {
-    problems.push('Replace the CORS_ORIGIN hostname with your Cloudflare Pages production hostname.');
+    problems.push('Replace the CORS_ORIGIN hostname with your production frontend hostname.');
   }
 } catch {
   problems.push('Set CORS_ORIGIN to a valid HTTPS frontend origin.');

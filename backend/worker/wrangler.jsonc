@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-11",
   "workers_dev": true,
   "vars": {
-    "CORS_ORIGIN": "https://vendo.pages.dev",
+    "CORS_ORIGIN": "https://vendo.omaralikg08.workers.dev",
     "USD_TO_EGP": "50",
     "MAX_IMAGE_BYTES": "2097152",
     "MAX_IMAGES": "5",
