@@ -32,8 +32,23 @@ try {
 if (Object.hasOwn(config.vars || {}, 'JWT_SECRET')) {
   problems.push('Remove JWT_SECRET from wrangler vars; set it with `npx wrangler secret put JWT_SECRET`.');
 }
-if (!config.durable_objects?.bindings?.some(binding => binding.class_name === 'UserRealtime')) {
-  problems.push('The UserRealtime Durable Object binding is missing.');
+const viteVars = Object.keys(config.vars || {}).filter(name => name.startsWith('VITE_'));
+if (viteVars.length) {
+  problems.push(`Remove frontend-only variables from Worker vars: ${viteVars.join(', ')}.`);
+}
+if (config.migrations?.length) {
+  problems.push('Use the declared Durable Object exports lifecycle; do not combine exports with legacy migrations.');
+}
+const realtimeBinding = config.durable_objects?.bindings?.find(binding => binding.name === 'REALTIME');
+if (realtimeBinding?.class_name !== 'UserRealtimeSqlite') {
+  problems.push('Bind REALTIME to the SQLite-backed UserRealtimeSqlite class.');
+}
+if (config.exports?.UserRealtime?.state !== 'deleted') {
+  problems.push('Retire the old KV-backed UserRealtime namespace before provisioning the SQLite class.');
+}
+if (config.exports?.UserRealtimeSqlite?.type !== 'durable-object'
+  || config.exports.UserRealtimeSqlite.storage !== 'sqlite') {
+  problems.push('Declare UserRealtimeSqlite as a SQLite-backed Durable Object export.');
 }
 
 if (problems.length) {

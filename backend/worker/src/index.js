@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { first, HttpError } from './db.js';
 import { verifyToken } from './auth.js';
 import { api, serveImage } from './api.js';
-import { UserRealtime } from './realtime.js';
+import { UserRealtimeSqlite } from './realtime.js';
 
 const app = new Hono();
 const startedAt = Date.now();
@@ -86,4 +86,4 @@ app.onError((error, context) => {
 });
 
 export default app;
-export { UserRealtime };
+export { UserRealtimeSqlite };

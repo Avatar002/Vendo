@@ -144,7 +144,7 @@ Cloudflare Workers Builds has its own Git integration; it is separate from the P
 4. Select **Save and Deploy** / **Deploy**. The deploy command runs the placeholder guard and Wrangler. If it fails, read the reported missing value and fix `wrangler.jsonc`; never remove the guard to get around a resource/configuration error.
 5. The Worker name comes from Wrangler (`vendo-api`). Its default HTTPS hostname is `https://vendo-api.<your-account-subdomain>.workers.dev`. Copy the actual hostname shown in Cloudflare.
 
-`backend/worker/wrangler.jsonc` also declares the `UserRealtime` Durable Object class and SQLite-backed migration. Wrangler provisions that binding as part of the Worker deployment. The GitHub Actions CI workflow tests the Worker and performs a local Wrangler dry run; Workers Builds is what publishes the production Worker from `main`.
+`backend/worker/wrangler.jsonc` retires the previously deployed KV-backed `UserRealtime` namespace and declares a new `UserRealtimeSqlite` class using SQLite storage. This is necessary because Cloudflare does not allow changing an existing namespace's storage type in place. The approved deployment will permanently delete storage attached to the old namespace; this application stores chat history in D1, while the Durable Object holds live WebSocket connections/attachments. Workers Builds is what publishes the production Worker from `main`.
 
 ### Add the JWT secret in Cloudflare
 

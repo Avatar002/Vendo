@@ -59,7 +59,7 @@ export async function persistMessage(env, userId, input) {
   };
 }
 
-export class UserRealtime {
+export class UserRealtimeSqlite {
   constructor(state, env) {
     this.state = state;
     this.env = env;

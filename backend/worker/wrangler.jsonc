@@ -32,16 +32,20 @@
     "bindings": [
       {
         "name": "REALTIME",
-        "class_name": "UserRealtime"
+        "class_name": "UserRealtimeSqlite"
       }
     ]
   },
- "migrations": [
-  {
-    "tag": "v1",
-    "new_sqlite_classes": ["UserRealtime"]
-  }
-],
+  "exports": {
+    "UserRealtime": {
+      "type": "durable-object",
+      "state": "deleted"
+    },
+    "UserRealtimeSqlite": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
   "ratelimits": [
     {
       "name": "API_LIMITER",

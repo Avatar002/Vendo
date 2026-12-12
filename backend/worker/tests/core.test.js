@@ -39,6 +39,21 @@ test('Worker D1 migrations match the existing SQLite schema migrations', async (
   }
 });
 
+test('Worker Durable Object migration retires the legacy namespace and provisions SQLite', async () => {
+  const directory = dirname(fileURLToPath(import.meta.url));
+  const config = JSON.parse(await readFile(resolve(directory, '../wrangler.jsonc'), 'utf8'));
+  assert.equal(config.limits.cpu_ms, 10);
+  assert.equal(config.vars.CORS_ORIGIN, 'https://vendo.pages.dev');
+  assert.equal(Object.keys(config.vars).some(name => name.startsWith('VITE_')), false);
+  assert.equal(config.durable_objects.bindings.find(binding => binding.name === 'REALTIME')?.class_name, 'UserRealtimeSqlite');
+  assert.equal(config.exports.UserRealtime.state, 'deleted');
+  assert.deepEqual(config.exports.UserRealtimeSqlite, {
+    type: 'durable-object',
+    storage: 'sqlite',
+  });
+  assert.equal(config.migrations, undefined);
+});
+
 test('Worker JWTs are verifiable and expire after eight hours', async () => {
   const issuedAt = Date.UTC(2026, 0, 1);
   const token = await signToken({ id: 17 }, 'test-secret', issuedAt);
