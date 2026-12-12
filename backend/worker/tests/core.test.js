@@ -66,7 +66,7 @@ test('Worker JWTs are verifiable and expire after eight hours', async () => {
 test('Worker passwords use salted PBKDF2 hashes and reject legacy bcrypt hashes', async () => {
   const firstHash = await hashPassword('Password123!');
   const secondHash = await hashPassword('Password123!');
-  assert.match(firstHash, /^pbkdf2-sha256\$600000\$/);
+  assert.match(firstHash, /^pbkdf2-sha256\$100000\$/);
   assert.notEqual(firstHash, secondHash);
   assert.equal(await verifyPassword('Password123!', firstHash), true);
   assert.equal(await verifyPassword('WrongPassword123!', firstHash), false);

@@ -1,5 +1,5 @@
 const HASH_ALGORITHM = 'pbkdf2-sha256';
-const HASH_ITERATIONS = 600_000;
+const HASH_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const HASH_BYTES = 32;
 const MAX_PASSWORD_BYTES = 1024;
