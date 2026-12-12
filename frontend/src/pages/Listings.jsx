@@ -7,6 +7,7 @@ import PromoBanner from '../components/PromoBanner.jsx';
 import Pager from '../components/Pager.jsx';
 import {GOVERNORATES,CONDITIONS} from '../lib/options.js';
 import DealsSection from '../components/DealsSection.jsx';
+import SampleShowcase from '../components/SampleShowcase.jsx';
 
 const initial={q:'',category_id:'',mode:'',governorate:'',condition:'',min_price:'',max_price:'',sort:'newest',page:1};
 
@@ -27,6 +28,7 @@ export default function Listings(){
         <div className="side-card"><h3>Manage your store</h3><p>Use your dashboard to sell or trade items securely.</p><Link to="/dashboard">Open dashboard →</Link></div>
       </aside>
     </div>
+    <SampleShowcase/>
 
     <nav className="category-strip" aria-label="Marketplace categories">
       <button type="button" className="category-chip" aria-pressed={!filters.category_id} onClick={()=>set('category_id','')}><span>All Listings</span></button>
