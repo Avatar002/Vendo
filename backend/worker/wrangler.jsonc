@@ -36,12 +36,12 @@
       }
     ]
   },
-  "migrations": [
-    {
-      "tag": "v1",
-      "new_classes": ["UserRealtime"]
-    }
-  ],
+ "migrations": [
+  {
+    "tag": "v1",
+    "new_sqlite_classes": ["UserRealtime"]
+  }
+],
   "ratelimits": [
     {
       "name": "API_LIMITER",
