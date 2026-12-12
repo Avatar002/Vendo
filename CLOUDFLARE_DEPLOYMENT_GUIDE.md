@@ -9,7 +9,7 @@ This guide covers the Cloudflare deployment prepared in this repository. It does
 - **Existing backend:** `backend/src` remains the original Express/SQLite application. It has not been replaced.
 - **Database schema:** the nine existing SQL migrations were copied byte-for-byte to `backend/worker/migrations` in Wrangler's four-digit naming format. They were applied successfully to a fresh **local-only** D1 database. This creates a schema and default categories; it does not copy your users, listings, messages, or images.
 - **Local verification:** Worker tests, Wrangler's local D1 migration, a Wrangler dry-run build, and local API flows have been exercised. Registration, login, JWT authentication, and health requests succeeded under a local Workerd 10 ms CPU budget. Other API flows were also exercised locally, including listing CRUD, R2 image upload/read, favorites, offers/swaps, reviews, reports/moderation/admin, notifications, and cross-user WebSocket chat.
-- **Deployment status:** D1 and R2 already exist. The API and frontend Workers are deployed. Live checks confirmed HTTP 200 for API health, API CORS for the frontend origin, the frontend root, a nested SPA route, and a built JavaScript asset. The frontend Worker still needs its GitHub Workers Builds connection for automatic future deployments. Existing SQLite data has not been migrated.
+- **Deployment status:** D1 and R2 already exist. The API and frontend Workers are deployed. Live checks confirmed HTTP 200 for API health, API CORS for the frontend origin, the frontend root, a nested SPA route, and a built JavaScript asset. The frontend Worker is connected to GitHub Workers Builds for automatic deployments from `main`. Existing SQLite data has not been migrated.
 
 ### Cost decision before deploying
 
@@ -42,13 +42,13 @@ All current API route groups are represented: auth, profiles, categories, listin
 3. Keep the account on Workers Free for this setup. The default `*.workers.dev` hostnames do not require buying a custom domain.
 4. Do not upload `.env`, `.dev.vars`, database files, or local upload folders to GitHub. Do not paste `JWT_SECRET` or other credentials into chat.
 
-## Part 1 — Connect the existing frontend Worker to GitHub
+## Part 1 — Verify the frontend Worker GitHub connection
 
-The `vendo` static-assets Worker is already deployed. Do not create a second Worker with the same name. Connect the existing Worker to GitHub so pushes to `main` deploy its assets. This is a Worker, not a Pages project: its Wrangler config publishes `frontend/dist` and returns the SPA entry point for client-side routes.
+The `vendo` static-assets Worker is already deployed and connected to GitHub. Do not create a second Worker with the same name. This is a Worker, not a Pages project: its Wrangler config publishes `frontend/dist` and returns the SPA entry point for client-side routes.
 
 1. Sign in at the [Cloudflare dashboard](https://dash.cloudflare.com/).
-2. Open **Workers & Pages** → `vendo` → **Settings** → **Builds** → **Connect**.
-3. Connect GitHub if prompted, then select `Avatar002/Vendo` and configure:
+2. Open **Workers & Pages** → `vendo` → **Settings** → **Builds**.
+3. Confirm the Git repository is `Avatar002/Vendo`, the production branch is `main`, and the repository shows as connected. If it is not connected, select **Connect** and choose the existing repository.
 
    | Workers Builds setting | Value |
    | --- | --- |
@@ -58,16 +58,16 @@ The `vendo` static-assets Worker is already deployed. Do not create a second Wor
    | Deploy command | `npx wrangler deploy` |
    | Preview builds | Disabled |
 
-4. Add these build environment variables (not secrets):
+4. Confirm these build environment variables are present (not secrets):
 
    | Variable | Value |
    | --- | --- |
    | `VITE_API_URL` | `https://vendo-api.omaralikg08.workers.dev` |
    | `VITE_BASE_PATH` | `/` |
 
-5. Keep preview builds disabled until you configure isolated preview origins and data resources. Save the settings and verify the build succeeds. The existing frontend URL is `https://vendo.omaralikg08.workers.dev`.
+5. Confirm preview builds are disabled and the **Disable builds** switch is off. The existing frontend URL is `https://vendo.omaralikg08.workers.dev`.
 
-After Git integration is set up, pushes to `main` run the frontend build and deploy commands. Cloudflare’s documented path for an existing Worker is **Workers & Pages** → the Worker → **Settings** → **Builds** → **Connect**. For a custom domain, use the Worker’s **Settings** → **Domains & Routes** page and wait for HTTPS to become active before using the origin.
+Future pushes to `main` run the frontend build and deploy commands. Cloudflare’s documented path for an existing Worker is **Workers & Pages** → the Worker → **Settings** → **Builds** → **Connect**. For a custom domain, use the Worker’s **Settings** → **Domains & Routes** page and wait for HTTPS to become active before using the origin.
 
 ## Part 2 — Create D1 and R2 resources
 

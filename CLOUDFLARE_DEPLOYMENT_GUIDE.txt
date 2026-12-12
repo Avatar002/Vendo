@@ -28,9 +28,9 @@ migration first.
 
 The API and frontend Workers are deployed. Live checks confirmed HTTP 200 for
 API health, API CORS for the frontend origin, the frontend root, a nested SPA
-route, and a built JavaScript asset. The frontend Worker still needs its
-GitHub Workers Builds connection for automatic future deployments. Existing
-SQLite data has not been migrated.
+route, and a built JavaScript asset. The frontend Worker is connected to
+GitHub Workers Builds for automatic deployments from main. Existing SQLite
+data has not been migrated.
 
 
 BEFORE YOU START
@@ -82,18 +82,19 @@ Do not use the old GitHub Pages deployment workflow. The frontend is deployed
 as static assets by the existing Cloudflare Worker named vendo.
 
 
-STEP 2 - CONNECT THE FRONTEND STATIC-ASSETS WORKER
---------------------------------------------------
+STEP 2 - VERIFY THE FRONTEND STATIC-ASSETS WORKER GITHUB CONNECTION
+--------------------------------------------------------------------
 
-The frontend Worker named vendo already exists and is publicly deployed. Do
-not create another Worker with the same name. Connect the existing Worker to
-GitHub to enable automatic future deployments.
+The frontend Worker named vendo already exists, is publicly deployed, and is
+connected to GitHub. Do not create another Worker with the same name. Verify
+the existing build settings as follows.
 
 1. Visit https://dash.cloudflare.com/ and open "Workers & Pages".
 2. Select the Worker named "vendo".
-3. Open "Settings", then "Builds", then select "Connect".
-4. Connect GitHub if asked, then choose Avatar002/Vendo and branch main.
-5. Configure the Git build:
+3. Open "Settings", then "Builds".
+4. Confirm the repository is Avatar002/Vendo and the branch is main. If no
+   repository is connected, select "Connect" on this existing Worker.
+5. Confirm the Git build settings:
 
      Root directory:      frontend
      Production branch:   main
@@ -101,7 +102,7 @@ GitHub to enable automatic future deployments.
      Deploy command:      npx wrangler deploy
      Preview builds:      disabled
 
-6. Add these as build environment variables (not secrets):
+6. Confirm these build environment variables are present (not secrets):
 
      VITE_API_URL = https://vendo-api.omaralikg08.workers.dev
      VITE_BASE_PATH = /
@@ -112,8 +113,7 @@ GitHub to enable automatic future deployments.
 
      https://vendo.omaralikg08.workers.dev
 
-8. Leave preview builds disabled until separate preview resources and origins
-   are configured. Save the settings and confirm the build succeeds.
+8. Confirm preview builds are disabled and the "Disable builds" switch is off.
 
 After Git integration is set up, pushes to main build and deploy the frontend.
 
