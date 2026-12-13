@@ -30,7 +30,7 @@ WITH demo_listings(
   (
     '[DEMO] PlayStation Console - Trade Demo',
     'Fictional demo listing using the supplied console photo. This is not an actual product or trade. Use this page to test Vendo marketplace features.',
-    'Electronics','good','Cairo','swap',10500,0,
+    'Electronics','good','Cairo','swap',3233,0,
     'Demo trade request: an imaginary gaming item of similar value.',0,0,'/assets/products/playstation-5.jpg'
   ),
   (
@@ -88,3 +88,8 @@ WHERE NOT EXISTS (
   SELECT 1 FROM listing_images
   WHERE listing_images.listing_id=listings.id AND listing_images.url=demo_images.image_url
 );
+
+UPDATE listings
+SET price=3233,price_egp=3233
+WHERE title='[DEMO] PlayStation Console - Trade Demo'
+AND seller_id=(SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1);
