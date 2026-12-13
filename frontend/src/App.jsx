@@ -1,5 +1,6 @@
 import {Routes,Route,useLocation} from 'react-router-dom';
 import Header from './components/Header.jsx';
+import DemoNotice from './components/DemoNotice.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Listings from './pages/Listings.jsx';
 import ListingDetail from './pages/ListingDetail.jsx';
@@ -19,7 +20,7 @@ import Admin from './pages/Admin.jsx';
 const guard=(el,roles)=><ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
 export default function App(){
 const location=useLocation();
-return <><a className="skip" href="#main">Skip to content</a><Header/><main id="main"><div className="page-transition" key={location.pathname}><Routes>
+return <><a className="skip" href="#main">Skip to content</a><Header/><main id="main"><DemoNotice/><div className="page-transition" key={location.pathname}><Routes>
 <Route path="/" element={<Listings/>}/>
 <Route path="/listings/:id" element={<ListingDetail/>}/>
 <Route path="/users/:id" element={<Profile/>}/>

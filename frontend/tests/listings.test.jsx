@@ -5,9 +5,21 @@ const listUrls=fetch=>fetch.mock.calls.map(c=>c[0]).filter(u=>u.startsWith('/api
 test('browse shows listings with price and trust badge',async()=>{
 renderApp('/',{routes:{'GET /listings':()=>page([listingItem])}});
 expect(await screen.findByRole('link',{name:'iPhone 13'})).toBeInTheDocument();
+expect(screen.getByRole('link',{name:'iPhone 13'})).toHaveAttribute('href','/listings/1');
 expect(screen.getByText('18,000 EGP')).toBeInTheDocument();
+expect(screen.getByText('Electronics · For sale · used')).toBeInTheDocument();
 expect(screen.getByText('Trusted · 4.8/5 from 6')).toBeInTheDocument();
 expect(screen.getByText('Featured')).toBeInTheDocument();
+expect(screen.getByText(/All listings, prices, sellers, and offers are fictional test data/)).toBeInTheDocument();
+});
+test('opening a listing shows its product page and category',async()=>{
+const user=userEvent.setup();
+renderApp('/',{routes:{'GET /listings':()=>page([listingItem]),'GET /listings/1':listingItem}});
+await user.click(await screen.findByRole('link',{name:'iPhone 13'}));
+expect(await screen.findByRole('heading',{name:'iPhone 13'})).toBeInTheDocument();
+expect(screen.getByText(/Electronics · Giza · used · For sale/)).toBeInTheDocument();
+expect(screen.getAllByRole('link',{name:'Sign in'}).at(-1)).toHaveAttribute('href','/login');
+expect(screen.getByText('to make an offer.')).toBeInTheDocument();
 });
 test('filters are sent to the server',async()=>{
 const user=userEvent.setup();

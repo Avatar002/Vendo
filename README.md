@@ -135,6 +135,8 @@ The `vendo-api` and `vendo` Workers are deployed. The API health endpoint return
 
 The Worker uses PBKDF2-HMAC-SHA256 via Web Crypto for new accounts. Workers Free enforces its 10 ms CPU limit by default; the Worker config intentionally does not set `limits.cpu_ms`, which Cloudflare rejects on Free. Registration and login passed a local Workerd CPU-budget test. A live Cloudflare Free deployment still needs to be monitored for CPU-limit errors. This setup starts with a fresh D1 account set: do not import local bcrypt user rows or rows linked to those users. The original Express backend and its local data remain intact.
 
+The Cloudflare demo marketplace can be populated after creating an administrator by running `npx wrangler d1 execute vendo-db --remote --file scripts/seed-demo-listings.sql` from `backend/worker`. This adds clearly labeled fictional products to D1, owned by the first admin, with existing static product images. The app displays a persistent notice that listings, prices, sellers, and offers are test data. Do not run this seed on a live marketplace that must contain only real offers.
+
 Follow [CLOUDFLARE_DEPLOYMENT_GUIDE.txt](./CLOUDFLARE_DEPLOYMENT_GUIDE.txt) for the beginner-friendly plain-text deployment checklist, or [CLOUDFLARE_DEPLOYMENT_GUIDE.md](./CLOUDFLARE_DEPLOYMENT_GUIDE.md) for the full technical guide. Cloudflare Workers Builds deploys the frontend static assets and API as separate Workers from `main`. The old GitHub Pages workflow remains manual-only.
 
 ### Docker

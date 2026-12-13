@@ -4,7 +4,7 @@ import {vi} from 'vitest';
 import Pager from '../src/components/Pager.jsx';
 import TrustBadge from '../src/components/TrustBadge.jsx';
 import BarChart from '../src/components/BarChart.jsx';
-import SampleShowcase from '../src/components/SampleShowcase.jsx';
+import DemoNotice from '../src/components/DemoNotice.jsx';
 test('pager disables previous on the first page and advances',async()=>{
 const onChange=vi.fn();
 render(<Pager page={1} pages={3} onChange={onChange}/>);
@@ -27,10 +27,8 @@ expect(screen.getByText('Electronics: 2')).toBeInTheDocument();
 await userEvent.tab();
 expect(screen.getByText('Furniture: 1')).toBeInTheDocument();
 });
-test('sample product photos are clearly marked as not for sale',()=>{
-render(<SampleShowcase/>);
-expect(screen.getByRole('heading',{name:'Sample product photos'})).toBeInTheDocument();
-expect(screen.getAllByRole('img')).toHaveLength(9);
-expect(screen.getAllByText('Sample · Not for sale')).toHaveLength(9);
-expect(screen.queryByRole('link')).not.toBeInTheDocument();
+test('demo notice makes fictional listings and offer tools clear',()=>{
+render(<DemoNotice/>);
+expect(screen.getByText(/All listings, prices, sellers, and offers are fictional test data/)).toBeInTheDocument();
+expect(screen.getByText(/Use the offer tools for testing only/)).toBeInTheDocument();
 });
