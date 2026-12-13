@@ -10,7 +10,7 @@ expect(screen.getByText('18,000 EGP')).toBeInTheDocument();
 expect(screen.getByText('Electronics · For sale · used')).toBeInTheDocument();
 expect(screen.getByText('Trusted · 4.8/5 from 6')).toBeInTheDocument();
 expect(screen.getByText('Featured')).toBeInTheDocument();
-expect(screen.getByText(/All listings, prices, sellers, and offers are fictional test data/)).toBeInTheDocument();
+expect(screen.getByText(/Product details, prices, locations, and trade requests are fictional/)).toBeInTheDocument();
 });
 test('opening a listing shows its product page and category',async()=>{
 const user=userEvent.setup();

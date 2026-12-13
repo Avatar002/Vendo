@@ -29,6 +29,7 @@ expect(screen.getByText('Furniture: 1')).toBeInTheDocument();
 });
 test('demo notice makes fictional listings and offer tools clear',()=>{
 render(<DemoNotice/>);
-expect(screen.getByText(/All listings, prices, sellers, and offers are fictional test data/)).toBeInTheDocument();
-expect(screen.getByText(/Use the offer tools for testing only/)).toBeInTheDocument();
+expect(screen.getByText(/Product details, prices, locations, and trade requests are fictional/)).toBeInTheDocument();
+expect(screen.getByText(/These listings belong to the admin profile shown as seller/)).toBeInTheDocument();
+expect(screen.getByText(/use offers to test the workflow only/)).toBeInTheDocument();
 });
